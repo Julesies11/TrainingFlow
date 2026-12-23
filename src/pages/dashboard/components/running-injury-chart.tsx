@@ -354,6 +354,47 @@ export const RunningInjuryChartWidget = memo(function RunningInjuryChartWidget({
           />
         </Suspense>
 
+        {/* Flagged Runs Quick Breakdown (mobile-friendly chips) */}
+        {mode === 'sessions' &&
+          (() => {
+            const flagged = analysis.sessions.filter(
+              (s) => s.spikeLevel !== 'safe' || s.severity === 'danger',
+            );
+            if (flagged.length === 0) return null;
+            return (
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 px-0.5">
+                <span className="text-[9px] font-black uppercase tracking-wider text-red-600 dark:text-red-400 mr-1">
+                  flagged runs:
+                </span>
+                {flagged.slice(0, 6).map((s) => (
+                  <span
+                    key={s.id}
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                      s.severity === 'danger'
+                        ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    }`}
+                  >
+                    <span>{format(parseISO(s.date), 'd MMM')}</span>
+                    <span>·</span>
+                    <span>{s.distanceKm.toFixed(1)}k</span>
+                    {s.spikePct !== null && s.spikePct > 10 && (
+                      <span className="font-black">(+{s.spikePct}%)</span>
+                    )}
+                    {s.isProjected && (
+                      <span className="uppercase opacity-75">plan</span>
+                    )}
+                  </span>
+                ))}
+                {flagged.length > 6 && (
+                  <span className="text-[9px] font-bold text-muted-foreground">
+                    +{flagged.length - 6} more
+                  </span>
+                )}
+              </div>
+            );
+          })()}
+
         <div className="mt-2 flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1.5 border-t pt-2.5 px-0.5 text-[9px] sm:text-[10px] font-semibold text-muted-foreground">
           {mode === 'sessions' ? (
             <>

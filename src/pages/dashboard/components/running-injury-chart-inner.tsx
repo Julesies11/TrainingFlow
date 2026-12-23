@@ -37,29 +37,30 @@ export const RunningInjuryChartInner = memo(function RunningInjuryChartInner({
     });
 
     if (mode === 'sessions') {
-      const categories = sessions.map((s) =>
-        format(parseISO(s.date), 'd MMM').toLowerCase(),
-      );
+      // Build unique category labels (disambiguate same-day double runs)
+      const labelCounts = new Map<string, number>();
+      const categories = sessions.map((s) => {
+        const base = format(parseISO(s.date), 'd MMM').toLowerCase();
+        const count = (labelCounts.get(base) || 0) + 1;
+        labelCounts.set(base, count);
+        return count > 1 ? `${base} #${count}` : base;
+      });
+
       const maxKm = Math.max(
         10,
         ...sessions.map((s) => Math.max(s.distanceKm, s.safeCeilingKm)),
       );
-      const yMax = Math.ceil((maxKm * 1.15) / 5) * 5;
+      const yMax = Math.ceil((maxKm * 1.18) / 5) * 5;
 
-      // Color each individual run bar by its BJSM 2025 / impact risk severity
-      const runData = sessions.map((s) => {
-        let fillColor = s.isProjected ? '#6366f1' : '#0ea5e9';
-        if (s.severity === 'danger') fillColor = '#ef4444';
-        else if (s.severity === 'caution') fillColor = '#f59e0b';
-        return {
-          x: format(parseISO(s.date), 'd MMM').toLowerCase(),
-          y: s.distanceKm,
-          fillColor,
-        };
-      });
-
+      // Plain numeric arrays aligned 1-to-1 with categories (avoids ApexCharts v4 mixed {x,y}/primitive bug)
+      const runDistances = sessions.map((s) => s.distanceKm);
       const ceilingData = sessions.map((s) =>
         s.safeCeilingKm > 0 ? s.safeCeilingKm : null,
+      );
+      const spikeMarkers = sessions.map((s) =>
+        s.spikeLevel !== 'safe' || s.severity === 'danger'
+          ? s.distanceKm
+          : null,
       );
 
       // Flag the worst past and first upcoming spike directly on the chart
@@ -79,15 +80,10 @@ export const RunningInjuryChartInner = memo(function RunningInjuryChartInner({
           pointAnnotations.push({
             x: categories[idx],
             y: worstPast.distanceKm,
-            marker: {
-              size: 5,
-              fillColor: '#ef4444',
-              strokeColor: '#fff',
-              strokeWidth: 2,
-            },
+            marker: { size: 0 },
             label: {
               borderColor: '#ef4444',
-              offsetY: -8,
+              offsetY: -10,
               style: {
                 color: '#fff',
                 background: '#ef4444',
@@ -110,15 +106,10 @@ export const RunningInjuryChartInner = memo(function RunningInjuryChartInner({
           pointAnnotations.push({
             x: categories[idx],
             y: firstFutureRisk.distanceKm,
-            marker: {
-              size: 5,
-              fillColor: '#dc2626',
-              strokeColor: '#fff',
-              strokeWidth: 2,
-            },
+            marker: { size: 0 },
             label: {
               borderColor: '#dc2626',
-              offsetY: -8,
+              offsetY: -10,
               style: {
                 color: '#fff',
                 background: '#dc2626',
@@ -165,16 +156,25 @@ export const RunningInjuryChartInner = memo(function RunningInjuryChartInner({
             })
         : [];
 
-      const builtSeries = [
+      const builtSeries: Array<{
+        name: string;
+        type: 'column' | 'line' | 'scatter';
+        data: Array<number | null>;
+      }> = [
         {
           name: 'Run Distance',
-          type: 'column' as const,
-          data: runData,
+          type: 'column',
+          data: runDistances,
         },
         {
           name: '30d Safe Ceiling (+10%)',
-          type: 'line' as const,
+          type: 'line',
           data: ceilingData,
+        },
+        {
+          name: 'Injury Risk Flag',
+          type: 'scatter',
+          data: spikeMarkers,
         },
       ];
 
@@ -187,11 +187,25 @@ export const RunningInjuryChartInner = memo(function RunningInjuryChartInner({
           animations: { enabled: false },
           parentHeightOffset: 0,
         },
-        colors: ['#0ea5e9', '#16a34a'],
+        colors: [
+          ({ dataPointIndex }: { dataPointIndex: number }) => {
+            const s = sessions[dataPointIndex];
+            if (!s) return '#0ea5e9';
+            if (s.severity === 'danger') return '#ef4444';
+            if (s.severity === 'caution') return '#f59e0b';
+            return s.isProjected ? '#6366f1' : '#0ea5e9';
+          },
+          '#16a34a',
+          '#dc2626',
+        ],
         stroke: {
-          curve: 'stepline',
-          width: [0, 2.5],
-          dashArray: [0, 5],
+          curve: ['straight', 'stepline', 'straight'],
+          width: [0, 2.5, 0],
+          dashArray: [0, 5, 0],
+        },
+        fill: {
+          type: 'solid',
+          opacity: [0.9, 1, 1],
         },
         plotOptions: {
           bar: {
@@ -246,10 +260,15 @@ export const RunningInjuryChartInner = memo(function RunningInjuryChartInner({
           borderColor: '#e5e7eb',
           strokeDashArray: 4,
           padding: isMobile
-            ? { top: 18, right: 4, bottom: 2, left: 2 }
-            : { top: 22, right: 10, bottom: 4, left: 8 },
+            ? { top: 20, right: 4, bottom: 2, left: 2 }
+            : { top: 24, right: 10, bottom: 4, left: 8 },
         },
-        markers: { size: [0, 0], hover: { size: 5 } },
+        markers: {
+          size: [0, 0, isMobile ? 5 : 6],
+          strokeColors: '#ffffff',
+          strokeWidth: 2,
+          hover: { size: 7 },
+        },
         tooltip: {
           enabled: true,
           shared: true,

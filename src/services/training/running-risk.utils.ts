@@ -141,13 +141,13 @@ export function analyzeRunningInjuryRisk({
     // For past runs, prefer actuals; if no actuals logged, use planned distance so
     // non-Garmin runners still get accurate mechanical load tracking.
     const distKm = isCompleted
-      ? (w.actualDistanceKilometers ?? w.plannedDistanceKilometers ?? 0)
-      : (w.plannedDistanceKilometers ?? 0);
+      ? w.actualDistanceKilometers || w.plannedDistanceKilometers || 0
+      : w.plannedDistanceKilometers || 0;
     const durMin = isCompleted
-      ? (w.actualDurationMinutes ?? w.plannedDurationMinutes ?? 0)
-      : (w.plannedDurationMinutes ?? 0);
+      ? w.actualDurationMinutes || w.plannedDurationMinutes || 0
+      : w.plannedDurationMinutes || 0;
 
-    if (distKm <= 0 && durMin <= 0) continue;
+    if (distKm <= 0) continue;
 
     allRuns.push({
       id: w.id,
