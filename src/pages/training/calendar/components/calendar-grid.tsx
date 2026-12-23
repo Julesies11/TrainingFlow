@@ -5,6 +5,7 @@ import {
   Note,
   SportTypeRecord,
   TrainingGoal,
+  UserProfile,
   UserSportSettings,
   Workout,
 } from '@/types/training';
@@ -19,6 +20,10 @@ import {
   isPaceRelevant,
 } from '@/services/training/pace-utils';
 import { getSportIcon } from '@/services/training/sport-icons';
+import {
+  estimateEventSegmentTSS,
+  resolveWorkoutTSS,
+} from '@/services/training/tss.utils';
 import { getUnfulfilledEventSegments } from '@/services/training/volume-dedup.utils';
 import { CalendarDay } from './calendar-day';
 
@@ -30,6 +35,7 @@ interface CalendarGridProps {
   goals: TrainingGoal[];
   sportMap: Map<string, SportTypeRecord>;
   userSettingsMap: Map<string, UserSportSettings>;
+  profile?: UserProfile | null;
   selectedDate: string;
   displayMonth: number;
   onSelect: (date: string) => void;
@@ -57,6 +63,7 @@ export const CalendarGrid = React.memo(
     goals,
     sportMap,
     userSettingsMap,
+    profile,
     selectedDate,
     displayMonth,
     onSelect,
@@ -80,9 +87,9 @@ export const CalendarGrid = React.memo(
     const calculateWeekSummary = (week: Date[]) => {
       const sportTotals: Record<
         string,
-        { distance: number; duration: number }
+        { distance: number; duration: number; tss: number }
       > = {};
-      const weekTotals = { distance: 0, duration: 0 };
+      const weekTotals = { distance: 0, duration: 0, tss: 0 };
       week.forEach((date) => {
         const dateStr = formatDateToLocalISO(date);
 
@@ -95,16 +102,24 @@ export const CalendarGrid = React.memo(
           let dist = w.plannedDistanceKilometers || 0;
           const stId = w.sportTypeId || 'unknown';
           const st = sportMap.get(stId);
+          const resolved = resolveWorkoutTSS(
+            w,
+            st,
+            userSettingsMap.get(stId),
+            profile,
+          );
 
           if (st && isMetersDistance(st.distanceUnit)) {
             dist = dist * 1000;
           }
 
           if (!sportTotals[stId])
-            sportTotals[stId] = { distance: 0, duration: 0 };
+            sportTotals[stId] = { distance: 0, duration: 0, tss: 0 };
           sportTotals[stId].duration += dur;
           sportTotals[stId].distance += dist;
+          sportTotals[stId].tss += resolved.effectiveTSS;
           weekTotals.duration += dur;
+          weekTotals.tss += resolved.effectiveTSS;
           if (isPaceRelevant(!!st?.paceRelevant, st?.paceUnit))
             weekTotals.distance += dist;
         });
@@ -119,16 +134,23 @@ export const CalendarGrid = React.memo(
           let dist = seg.plannedDistanceKilometers || 0;
           const stId = seg.sportTypeId || 'unknown';
           const st = sportMap.get(stId);
+          const segTss = estimateEventSegmentTSS(
+            seg,
+            st,
+            userSettingsMap.get(stId),
+          );
 
           if (st && isMetersDistance(st.distanceUnit, st.name)) {
             dist = dist * 1000;
           }
 
           if (!sportTotals[stId])
-            sportTotals[stId] = { distance: 0, duration: 0 };
+            sportTotals[stId] = { distance: 0, duration: 0, tss: 0 };
           sportTotals[stId].duration += dur;
           sportTotals[stId].distance += dist;
+          sportTotals[stId].tss += segTss;
           weekTotals.duration += dur;
+          weekTotals.tss += segTss;
           if (isPaceRelevant(!!st?.paceRelevant, st?.paceUnit))
             weekTotals.distance += dist;
         });
@@ -218,6 +240,7 @@ export const CalendarGrid = React.memo(
                         onEventDragStart={onEventDragStart}
                         sportMap={sportMap}
                         userSettingsMap={userSettingsMap}
+                        profile={profile}
                         showStats={true}
                         onEditWorkout={onEditWorkout}
                         onEditNote={onEditNote}
@@ -233,8 +256,15 @@ export const CalendarGrid = React.memo(
 
                   {/* Week summary column - desktop only */}
                   <div className="bg-primary/5 hidden flex-col gap-3 border-l p-3 lg:flex">
-                    <div className="text-primary text-xl font-black leading-none">
-                      {formatMinsShort(weekTotals.duration)}
+                    <div className="flex flex-col gap-0.5">
+                      <div className="text-primary text-xl font-black leading-none">
+                        {formatMinsShort(weekTotals.duration)}
+                      </div>
+                      {weekTotals.tss > 0 && (
+                        <div className="text-muted-foreground text-[10px] font-black uppercase tracking-wider">
+                          {weekTotals.tss} tss
+                        </div>
+                      )}
                     </div>
                     <div className="border-primary/10 space-y-2.5 border-t pt-3">
                       {Object.entries(sportTotals).map(([stId, sTotal]) => {
@@ -272,6 +302,11 @@ export const CalendarGrid = React.memo(
                                     {st.distanceUnit || 'km'}
                                   </span>
                                 )}
+                              {sTotal.tss > 0 && (
+                                <span className="text-primary/80 text-[9px] font-bold leading-none">
+                                  {sTotal.tss} TSS
+                                </span>
+                              )}
 
                               {/* Goal Progress */}
                               {activeGoals
@@ -280,7 +315,9 @@ export const CalendarGrid = React.memo(
                                   const actual =
                                     goal.metric === 'duration'
                                       ? sTotal.duration
-                                      : sTotal.distance;
+                                      : goal.metric === 'tss'
+                                        ? sTotal.tss
+                                        : sTotal.distance;
                                   const target = goal.targetValue;
                                   const percent = Math.min(
                                     100,
@@ -296,7 +333,9 @@ export const CalendarGrid = React.memo(
                                         <span>
                                           {goal.metric === 'duration'
                                             ? formatMinsShort(target)
-                                            : `${target}${st?.distanceUnit || 'km'}`}
+                                            : goal.metric === 'tss'
+                                              ? `${target} TSS`
+                                              : `${target}${st?.distanceUnit || 'km'}`}
                                         </span>
                                       </div>
                                       <div className="h-1 w-full rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
@@ -373,7 +412,9 @@ export const CalendarGrid = React.memo(
                                   const actual =
                                     goal.metric === 'duration'
                                       ? sTotal.duration
-                                      : sTotal.distance;
+                                      : goal.metric === 'tss'
+                                        ? sTotal.tss
+                                        : sTotal.distance;
                                   const target = goal.targetValue;
                                   const percent = Math.min(
                                     100,
@@ -397,10 +438,15 @@ export const CalendarGrid = React.memo(
                       })}
                     </div>
 
-                    <div className="shrink-0 border-l border-primary/10 pl-3 pt-0.5">
-                      <span className="text-primary text-xs font-bold">
+                    <div className="shrink-0 border-l border-primary/10 pl-3 pt-0.5 flex flex-col items-end">
+                      <span className="text-primary text-xs font-bold leading-none">
                         {formatMinsShort(weekTotals.duration)}
                       </span>
+                      {weekTotals.tss > 0 && (
+                        <span className="text-muted-foreground text-[9px] font-black uppercase mt-0.5">
+                          {weekTotals.tss} tss
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>

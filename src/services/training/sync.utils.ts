@@ -290,9 +290,11 @@ function mergeWorkout(
       ...row.workout,
       id: existing.id, // CRITICAL: This enables upsert
       description: description,
-      // We keep existing effortLevel if it was planned,
-      // but update everything else from Garmin
+      // We keep existing effortLevel and plannedTSS if they were planned,
+      // while updating actual performance telemetry from Garmin
       effortLevel: existing.effortLevel,
+      plannedTSS: existing.plannedTSS,
+      plannedTSSManual: existing.plannedTSSManual,
       order: existing.order,
       recurrenceId: existing.recurrenceId,
       recurrenceRule: existing.recurrenceRule,
@@ -331,6 +333,7 @@ function mergeEvent(
       description: description,
       isKeyWorkout: true,
       effortLevel: segment?.effortLevel ?? row.workout?.effortLevel ?? 1,
+      plannedTSS: segment?.plannedTSS,
     },
   };
 }

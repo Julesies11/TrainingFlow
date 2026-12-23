@@ -11,6 +11,7 @@ vi.mock('@/hooks/use-training-data', () => ({
   useNotes: vi.fn(),
   useSportTypes: vi.fn(),
   useUserSportSettings: vi.fn(),
+  useProfile: vi.fn(),
   useGoals: vi.fn(),
   useUpdateWorkout: vi.fn(),
   useUpdateEvent: vi.fn(),
@@ -38,6 +39,10 @@ describe('DashboardPage Sessions', () => {
       data: [],
       isLoading: false,
     } as unknown as ReturnType<typeof trainingHooks.useUserSportSettings>);
+    vi.mocked(trainingHooks.useProfile).mockReturnValue({
+      data: null,
+      isLoading: false,
+    } as unknown as ReturnType<typeof trainingHooks.useProfile>);
     vi.mocked(trainingHooks.useGoals).mockReturnValue({
       data: [],
       isLoading: false,

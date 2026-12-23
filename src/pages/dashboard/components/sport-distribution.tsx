@@ -150,9 +150,9 @@ export const SportDistribution = memo(function SportDistribution({
 
   return (
     <div className="bg-card overflow-hidden rounded-2xl border shadow-sm">
-      <div className="border-b bg-muted/30 px-5 py-4">
+      <div className="border-b bg-muted/30 px-3.5 py-3 sm:px-5 sm:py-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-base md:text-lg font-black lowercase tracking-tight">
+          <h3 className="text-sm sm:text-base md:text-lg font-black lowercase tracking-tight">
             sport distribution
           </h3>
           <div className="flex items-center gap-1">
@@ -171,7 +171,7 @@ export const SportDistribution = memo(function SportDistribution({
           </div>
         </div>
       </div>
-      <div className="p-5">
+      <div className="p-3.5 sm:p-5">
         <div className="flex items-center justify-between mb-4">
           <span className="text-xs font-bold lowercase text-muted-foreground">
             {distributionLabel}
@@ -200,25 +200,31 @@ export const SportDistribution = memo(function SportDistribution({
           </div>
         </div>
         <div className="space-y-4">
-          {trainingDistribution.map((item) => (
-            <div key={item.sport} className="space-y-2">
-              <div className="flex items-center justify-between text-sm">
-                <span className="font-bold lowercase">{item.sport}</span>
-                <span className="text-muted-foreground font-medium">
-                  {formatMins(item.duration)} ({item.percent}%)
-                </span>
-              </div>
-              <div className="h-2 bg-muted rounded-full overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all"
-                  style={{
-                    width: `${item.percent}%`,
-                    backgroundColor: item.color,
-                  }}
-                />
-              </div>
+          {trainingDistribution.length === 0 ? (
+            <div className="h-24 flex items-center justify-center text-muted-foreground text-xs lowercase italic">
+              no data for this period
             </div>
-          ))}
+          ) : (
+            trainingDistribution.map((item) => (
+              <div key={item.sport} className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-bold lowercase">{item.sport}</span>
+                  <span className="text-muted-foreground font-medium">
+                    {formatMins(item.duration)} ({item.percent}%)
+                  </span>
+                </div>
+                <div className="h-2 bg-muted rounded-full overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${item.percent}%`,
+                      backgroundColor: item.color,
+                    }}
+                  />
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </div>

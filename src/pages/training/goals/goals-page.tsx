@@ -155,7 +155,9 @@ export function GoalsPage() {
                           <span className="text-sm font-black text-primary">
                             {goal.metric === 'duration'
                               ? formatMinsShort(goal.targetValue)
-                              : `${goal.targetValue}${st?.distanceUnit || 'km'}`}
+                              : goal.metric === 'tss'
+                                ? `${goal.targetValue} TSS`
+                                : `${goal.targetValue}${st?.distanceUnit || 'km'}`}
                           </span>
                         </TableCell>
                         <TableCell className="px-5 py-4">

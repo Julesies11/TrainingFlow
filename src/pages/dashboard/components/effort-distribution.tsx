@@ -151,9 +151,9 @@ export const EffortDistribution = memo(function EffortDistribution({
 
   return (
     <div className="bg-card overflow-hidden rounded-2xl border shadow-sm">
-      <div className="border-b bg-muted/30 px-5 py-4">
+      <div className="border-b bg-muted/30 px-3.5 py-3 sm:px-5 sm:py-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-base md:text-lg font-black lowercase tracking-tight">
+          <h3 className="text-sm sm:text-base md:text-lg font-black lowercase tracking-tight">
             effort distribution
           </h3>
           <div className="flex items-center gap-1">
@@ -172,7 +172,7 @@ export const EffortDistribution = memo(function EffortDistribution({
           </div>
         </div>
       </div>
-      <div className="p-5">
+      <div className="p-3.5 sm:p-5">
         <div className="flex items-center justify-between mb-4">
           <span className="text-xs font-bold lowercase text-muted-foreground">
             {distributionLabel}

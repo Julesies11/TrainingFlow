@@ -34,6 +34,15 @@ function mapDbProfile(p: any): UserProfile {
       Strength: ['Full Body', 'Upper', 'Lower'],
     },
     effort_settings: effortSettings || defaultIntensitySettings(),
+    max_hr: p.max_hr ?? undefined,
+    resting_hr: p.resting_hr ?? undefined,
+    lthr_bpm: p.lthr_bpm ?? undefined,
+    ctl_time_constant: p.ctl_time_constant ?? 42,
+    atl_time_constant: p.atl_time_constant ?? 7,
+    initial_ctl: p.initial_ctl ?? 0,
+    initial_atl: p.initial_atl ?? 0,
+    pmc_start_date: p.pmc_start_date ?? undefined,
+    prefer_garmin_tss: p.prefer_garmin_tss ?? true,
   };
 }
 
@@ -78,7 +87,16 @@ export const profileApi = {
         role, 
         avatar_url, 
         workout_type_options, 
-        effort_settings
+        effort_settings,
+        max_hr,
+        resting_hr,
+        lthr_bpm,
+        ctl_time_constant,
+        atl_time_constant,
+        initial_ctl,
+        initial_atl,
+        pmc_start_date,
+        prefer_garmin_tss
       `,
       )
       .eq('id', userId)
@@ -100,6 +118,22 @@ export const profileApi = {
       dbPayload.workout_type_options = updates.workout_type_options;
     if (updates.effort_settings !== undefined)
       dbPayload.effort_settings = updates.effort_settings;
+    if (updates.max_hr !== undefined) dbPayload.max_hr = updates.max_hr;
+    if (updates.resting_hr !== undefined)
+      dbPayload.resting_hr = updates.resting_hr;
+    if (updates.lthr_bpm !== undefined) dbPayload.lthr_bpm = updates.lthr_bpm;
+    if (updates.ctl_time_constant !== undefined)
+      dbPayload.ctl_time_constant = updates.ctl_time_constant;
+    if (updates.atl_time_constant !== undefined)
+      dbPayload.atl_time_constant = updates.atl_time_constant;
+    if (updates.initial_ctl !== undefined)
+      dbPayload.initial_ctl = updates.initial_ctl;
+    if (updates.initial_atl !== undefined)
+      dbPayload.initial_atl = updates.initial_atl;
+    if (updates.pmc_start_date !== undefined)
+      dbPayload.pmc_start_date = updates.pmc_start_date || null;
+    if (updates.prefer_garmin_tss !== undefined)
+      dbPayload.prefer_garmin_tss = updates.prefer_garmin_tss;
 
     try {
       const { data, error } = await supabase

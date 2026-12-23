@@ -28,6 +28,7 @@ export interface PlanTemplateWorkout {
   description?: string;
   plannedDurationMinutes: number;
   plannedDistanceKilometers: number;
+  plannedTSS?: number;
   effortLevel: number;
   isKeyWorkout: boolean;
   order?: number;

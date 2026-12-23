@@ -28,6 +28,13 @@ export interface UserSportSettings {
   effort2Label?: string;
   effort3Label?: string;
   effort4Label?: string;
+  ftpWatts?: number;
+  thresholdPaceSec?: number; // sec/km for Run, sec/100m for Swim
+  lthrBpm?: number;
+  effort1IF?: number;
+  effort2IF?: number;
+  effort3IF?: number;
+  effort4IF?: number;
 }
 
 export interface IntensitySettings {

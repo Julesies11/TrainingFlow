@@ -15,6 +15,15 @@ export interface RecurrenceRule {
   endValue: number | string;
 }
 
+export type TssMethod =
+  | 'auto'
+  | 'manual'
+  | 'garmin'
+  | 'power'
+  | 'pace'
+  | 'hr'
+  | 'effort';
+
 export interface Workout {
   id: string;
   date: string;
@@ -43,6 +52,9 @@ export interface Workout {
   plannedTSS?: number;
   actualTSS?: number;
   intensityFactor?: number;
+  tssMethod?: TssMethod;
+  plannedTSSManual?: boolean;
+  actualTSSManual?: boolean;
   order?: number;
   recurrenceId?: string;
   recurrenceRule?: RecurrenceRule;
@@ -66,4 +78,5 @@ export interface LibraryWorkout {
   plannedDistanceKilometers: number;
   effortLevel: number;
   isKeyWorkout: boolean;
+  plannedTSS?: number;
 }

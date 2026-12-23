@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
+import { Activity, RotateCcw } from 'lucide-react';
 import {
   LibraryWorkout,
   SportTypeRecord,
   UserSportSettings,
 } from '@/types/training';
 import { getEffortColor } from '@/services/training/effort-colors';
+import { resolvePlannedTSS } from '@/services/training/tss.utils';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -40,12 +42,32 @@ export function LibraryTemplateDialog({
   const [template, setTemplate] = useState<Partial<LibraryWorkout>>({
     ...initialTemplate,
   });
+  const [manualTss, setManualTss] = useState(
+    initialTemplate.plannedTSS !== undefined &&
+      initialTemplate.plannedTSS !== null,
+  );
 
   const selectedSport = useMemo(() => {
     return sportTypes.find((s) => s.id === template.sportTypeId);
   }, [template.sportTypeId, sportTypes]);
 
   const userSettings = userSettingsMap.get(template.sportTypeId || '');
+
+  const estimatedTss = useMemo(
+    () =>
+      resolvePlannedTSS(
+        {
+          plannedDurationMinutes: template.plannedDurationMinutes,
+          plannedDistanceKilometers: template.plannedDistanceKilometers,
+          effortLevel: template.effortLevel,
+          plannedTSS: manualTss ? template.plannedTSS : undefined,
+          plannedTSSManual: manualTss,
+        },
+        selectedSport,
+        userSettings,
+      ),
+    [template, manualTss, selectedSport, userSettings],
+  );
 
   const headerColor = getEffortColor(
     selectedSport,
@@ -126,6 +148,63 @@ export function LibraryTemplateDialog({
                   }
                 />
 
+                {/* Planned TSS */}
+                <div className="rounded-xl border bg-muted/40 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label
+                      htmlFor="library-planned-tss"
+                      className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1"
+                    >
+                      <Activity className="h-3 w-3 text-primary" />
+                      planned tss ({estimatedTss.badge})
+                    </Label>
+                    <div className="flex items-center gap-2">
+                      {estimatedTss.intensityFactor > 0 && (
+                        <span className="text-[9px] font-bold text-muted-foreground">
+                          IF {estimatedTss.intensityFactor.toFixed(2)}
+                        </span>
+                      )}
+                      {manualTss && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setManualTss(false);
+                            setTemplate({ ...template, plannedTSS: undefined });
+                          }}
+                          className="inline-flex items-center gap-0.5 text-[9px] font-bold text-primary hover:underline"
+                        >
+                          <RotateCcw className="h-2.5 w-2.5" />
+                          auto
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <Input
+                    id="library-planned-tss"
+                    type="number"
+                    min={0}
+                    value={
+                      manualTss
+                        ? (template.plannedTSS ?? '')
+                        : estimatedTss.tss
+                    }
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      if (raw === '') {
+                        setManualTss(false);
+                        setTemplate({ ...template, plannedTSS: undefined });
+                      } else {
+                        setManualTss(true);
+                        setTemplate({
+                          ...template,
+                          plannedTSS: Math.max(0, Number(raw)),
+                        });
+                      }
+                    }}
+                    className="h-9 text-xs font-bold"
+                  />
+                </div>
+
                 <div className="space-y-3">
                   <Label className="text-muted-foreground ml-1 text-[10px] font-black uppercase tracking-widest">
                     details
@@ -160,7 +239,14 @@ export function LibraryTemplateDialog({
               cancel
             </Button>
             <Button
-              onClick={() => onSave(template)}
+              onClick={() =>
+                onSave({
+                  ...template,
+                  plannedTSS: manualTss
+                    ? template.plannedTSS
+                    : estimatedTss.tss,
+                })
+              }
               className="w-full sm:flex-1"
             >
               save to library

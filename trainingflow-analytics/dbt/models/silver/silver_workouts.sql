@@ -33,11 +33,14 @@ SELECT
     -- Planned metrics
     COALESCE(TRY_CAST(w.planned_duration_minutes AS INT), 0) AS planned_duration_minutes,
     COALESCE(TRY_CAST(w.planned_distance_km AS DOUBLE), 0.0) AS planned_distance_km,
+    COALESCE(TRY_CAST(w.planned_tss AS INT), 0) AS planned_tss,
     
     -- Actual metrics
     COALESCE(TRY_CAST(w.actual_duration_minutes AS INT), 0) AS actual_duration_minutes,
     COALESCE(TRY_CAST(w.actual_distance_km AS DOUBLE), 0.0) AS actual_distance_km,
     COALESCE(TRY_CAST(w.actual_tss AS INT), 0) AS actual_tss,
+    TRY_CAST(w.intensity_factor AS DOUBLE) AS intensity_factor,
+    COALESCE(CAST(w.tss_method AS STRING), 'auto') AS tss_method,
     
     -- Heart Rate & Power
     TRY_CAST(w.avg_hr AS INT) AS avg_hr,
@@ -64,6 +67,12 @@ SELECT
         THEN ROUND(COALESCE(TRY_CAST(w.actual_duration_minutes AS INT), 0) / TRY_CAST(w.planned_duration_minutes AS INT), 2)
         ELSE NULL 
     END AS duration_completion_rate,
+
+    CASE
+        WHEN COALESCE(TRY_CAST(w.planned_tss AS INT), 0) > 0
+        THEN ROUND(COALESCE(TRY_CAST(w.actual_tss AS INT), 0) / TRY_CAST(w.planned_tss AS INT), 2)
+        ELSE NULL
+    END AS tss_completion_rate,
     
     CASE 
         WHEN COALESCE(TRY_CAST(w.actual_duration_minutes AS INT), 0) > 0 OR COALESCE(TRY_CAST(w.actual_distance_km AS DOUBLE), 0) > 0 

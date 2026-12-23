@@ -7,6 +7,7 @@ import {
   useEvents,
   useGoals,
   useNotes,
+  useProfile,
   useSportTypes,
   useUpdateEvent,
   useUpdateWorkout,
@@ -22,6 +23,9 @@ import { VolumeChartWidget } from '../training/_shared/components/volume-chart-w
 import { WorkoutDialog } from '../training/calendar/components/workout-dialog';
 import { DailySessions } from './components/daily-sessions';
 import { EffortDistribution } from './components/effort-distribution';
+import { FormRiskChartWidget } from './components/form-risk-chart';
+import { PmcChartWidget } from './components/pmc-chart';
+import { RunningInjuryChartWidget } from './components/running-injury-chart';
 import { SportDistribution } from './components/sport-distribution';
 import { UpcomingEvents } from './components/upcoming-events';
 
@@ -47,6 +51,7 @@ export function DashboardPage() {
   const { data: sportTypes = [], isLoading: loadingSports } = useSportTypes();
   const { data: userSettings = [], isLoading: loadingSettings } =
     useUserSportSettings();
+  const { data: profile } = useProfile();
   const updateWorkout = useUpdateWorkout();
   const updateEvent = useUpdateEvent();
   const deleteWorkout = useDeleteWorkout();
@@ -161,7 +166,7 @@ export function DashboardPage() {
   return (
     <>
       <div className="container-fixed">
-        <div className="flex flex-col gap-5 lg:gap-7.5 py-5 px-4">
+        <div className="flex flex-col gap-4 sm:gap-5 lg:gap-7.5 py-4 sm:py-5 px-1.5 sm:px-4">
           {/* Header */}
           <header className="flex flex-col md:flex-row justify-between items-start md:items-end gap-2 md:gap-4">
             <div>
@@ -181,6 +186,36 @@ export function DashboardPage() {
             notes={notes}
             goals={goals}
             sportTypes={sportTypes}
+            userSettingsMap={settingsMap}
+            profile={profile}
+          />
+
+          {/* Performance Management Chart (PMC: CTL / ATL / TSB) */}
+          <PmcChartWidget
+            workouts={workouts}
+            events={events}
+            sportTypes={sportTypes}
+            sportMap={sportMap}
+            userSettingsMap={settingsMap}
+            profile={profile}
+          />
+
+          {/* Form Zones & Injury Risk Monitor (TSB Zones + ACWR) */}
+          <FormRiskChartWidget
+            workouts={workouts}
+            events={events}
+            notes={notes}
+            sportMap={sportMap}
+            userSettingsMap={settingsMap}
+            profile={profile}
+          />
+
+          {/* Running-Specific Injury Risk Monitor (BJSM 2025 + 80/20 + Run ACWR) */}
+          <RunningInjuryChartWidget
+            workouts={workouts}
+            events={events}
+            notes={notes}
+            sportMap={sportMap}
           />
 
           {/* Secondary Grid */}
@@ -216,6 +251,7 @@ export function DashboardPage() {
                 workouts={todayWorkouts}
                 sportMap={sportMap}
                 settingsMap={settingsMap}
+                profile={profile}
                 onEdit={handleEditWorkout}
                 onDelete={handleDeleteWorkout}
               />
@@ -224,6 +260,7 @@ export function DashboardPage() {
                 workouts={tomorrowWorkouts}
                 sportMap={sportMap}
                 settingsMap={settingsMap}
+                profile={profile}
                 onEdit={handleEditWorkout}
                 onDelete={handleDeleteWorkout}
               />
@@ -246,6 +283,7 @@ export function DashboardPage() {
           workout={workoutToEdit}
           sportTypes={sportTypes}
           userSettingsMap={settingsMap}
+          profile={profile}
           existingWorkouts={workouts}
           onSave={(w) => {
             updateWorkout.mutate(w as Workout);

@@ -12,6 +12,7 @@ function mapDbLibrary(l: any): LibraryWorkout {
     description: l.description || '',
     plannedDurationMinutes: l.planned_duration_minutes || 0,
     plannedDistanceKilometers: l.planned_distance_km || 0,
+    plannedTSS: l.planned_tss ?? undefined,
     effortLevel: l.effort_level || 1,
     isKeyWorkout: l.is_key_workout || false,
   };
@@ -30,6 +31,7 @@ export const libraryApi = {
         description, 
         planned_duration_minutes, 
         planned_distance_km, 
+        planned_tss,
         effort_level, 
         is_key_workout,
         tf_sport_types(name)
@@ -55,6 +57,7 @@ export const libraryApi = {
         description: workout.description,
         planned_duration_minutes: workout.plannedDurationMinutes,
         planned_distance_km: workout.plannedDistanceKilometers,
+        planned_tss: workout.plannedTSS ?? null,
         effort_level: workout.effortLevel,
         is_key_workout: workout.isKeyWorkout,
       })
@@ -67,6 +70,7 @@ export const libraryApi = {
         description, 
         planned_duration_minutes, 
         planned_distance_km, 
+        planned_tss,
         effort_level, 
         is_key_workout,
         tf_sport_types(name)
@@ -91,6 +95,7 @@ export const libraryApi = {
         description: workout.description,
         planned_duration_minutes: workout.plannedDurationMinutes,
         planned_distance_km: workout.plannedDistanceKilometers,
+        planned_tss: workout.plannedTSS ?? null,
         effort_level: workout.effortLevel,
         is_key_workout: workout.isKeyWorkout,
       })
@@ -105,6 +110,7 @@ export const libraryApi = {
         description, 
         planned_duration_minutes, 
         planned_distance_km, 
+        planned_tss,
         effort_level, 
         is_key_workout,
         tf_sport_types(name)

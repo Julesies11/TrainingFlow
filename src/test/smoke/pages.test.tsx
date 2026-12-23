@@ -1,6 +1,7 @@
 import { EventPrioritiesPage } from '@/pages/account/event-priorities';
 import { EventTypesPage } from '@/pages/account/event-types';
 import { ProfilePage } from '@/pages/account/profile';
+import { SettingsPage } from '@/pages/account/settings';
 import { SportTypesPage } from '@/pages/account/sport-types';
 import { TemplateBuilderDialog } from '@/pages/account/templates/components/template-builder-dialog';
 import { TemplatesPage } from '@/pages/account/templates/templates-page';
@@ -80,6 +81,10 @@ vi.mock('@/hooks/use-training-data', () => ({
   useCreatePlanTemplate: vi.fn().mockReturnValue({ mutate: vi.fn() }),
   useUpdatePlanTemplate: vi.fn().mockReturnValue({ mutate: vi.fn() }),
   useDeletePlanTemplate: vi.fn().mockReturnValue({ mutate: vi.fn() }),
+  useDailyMetrics: vi.fn().mockReturnValue({ data: [], isLoading: false }),
+  useRecalculateDailyMetrics: vi
+    .fn()
+    .mockReturnValue({ mutate: vi.fn(), isPending: false }),
 }));
 
 describe('Smoke Test: Main Pages', () => {
@@ -101,6 +106,14 @@ describe('Smoke Test: Main Pages', () => {
       expect(screen.queryByText(/loading profile/i)).toBeNull();
     });
     expect(screen.getByText(/athlete profile/i)).toBeDefined();
+  });
+
+  it('renders Training Zones & Load Settings page without crashing', async () => {
+    render(<SettingsPage />);
+    await waitFor(() => {
+      expect(screen.queryByText(/loading settings/i)).toBeNull();
+    });
+    expect(screen.getByText(/training zones & load settings/i)).toBeDefined();
   });
 
   it('renders Events page without crashing', async () => {

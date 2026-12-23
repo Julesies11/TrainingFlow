@@ -8,6 +8,7 @@ interface DbSegmentWithSportName {
   sport_name?: string;
   planned_duration_minutes: number | null;
   planned_distance_kilometers: number | null;
+  planned_tss?: number | null;
   effort_level: number;
   segment_order: number;
 }
@@ -19,6 +20,7 @@ interface DbSegmentFromSupabase {
   tf_sport_types: { name: string } | null;
   planned_duration_minutes: number | null;
   planned_distance_kilometers: number | null;
+  planned_tss?: number | null;
   effort_level: number;
   segment_order: number;
 }
@@ -32,6 +34,7 @@ function mapDbSegment(s: any): EventSegment {
     sportName: s.sport_name,
     plannedDurationMinutes: s.planned_duration_minutes,
     plannedDistanceKilometers: s.planned_distance_kilometers,
+    plannedTSS: s.planned_tss ?? undefined,
     effortLevel: s.effort_level,
     segmentOrder: s.segment_order,
   };
@@ -93,6 +96,7 @@ export const eventsApi = {
           tf_sport_types(name),
           planned_duration_minutes,
           planned_distance_kilometers,
+          planned_tss,
           effort_level,
           segment_order
         )
@@ -142,6 +146,7 @@ export const eventsApi = {
         sport_type_id: seg.sportTypeId,
         planned_duration_minutes: seg.plannedDurationMinutes || null,
         planned_distance_kilometers: seg.plannedDistanceKilometers || null,
+        planned_tss: seg.plannedTSS ?? null,
         effort_level: seg.effortLevel,
         segment_order: seg.segmentOrder ?? idx,
       }));
@@ -172,6 +177,7 @@ export const eventsApi = {
           tf_sport_types(name),
           planned_duration_minutes,
           planned_distance_kilometers,
+          planned_tss,
           effort_level,
           segment_order
         )
@@ -239,6 +245,7 @@ export const eventsApi = {
           sport_type_id: seg.sportTypeId,
           planned_duration_minutes: seg.plannedDurationMinutes || null,
           planned_distance_kilometers: seg.plannedDistanceKilometers || null,
+          planned_tss: seg.plannedTSS ?? null,
           effort_level: seg.effortLevel,
           segment_order: seg.segmentOrder ?? i,
         };
@@ -279,6 +286,7 @@ export const eventsApi = {
           tf_sport_types(name),
           planned_duration_minutes,
           planned_distance_kilometers,
+          planned_tss,
           effort_level,
           segment_order
         )

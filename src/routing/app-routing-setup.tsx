@@ -6,6 +6,7 @@ import { EventPrioritiesPage } from '@/pages/account/event-priorities';
 import { EventTypesPage } from '@/pages/account/event-types';
 import { GarminMappingsPage } from '@/pages/account/garmin-mappings';
 import { ProfilePage } from '@/pages/account/profile';
+import { SettingsPage } from '@/pages/account/settings';
 import { SportTypesPage } from '@/pages/account/sport-types';
 import { TemplatesPage } from '@/pages/account/templates';
 import { EventPrioritiesAdminPage } from '@/pages/admin/event-priorities';
@@ -19,21 +20,6 @@ import { EventsPage } from '@/pages/training/events';
 import { GoalsPage } from '@/pages/training/goals';
 import { LibraryPage } from '@/pages/training/library';
 import { Navigate, Route, Routes } from 'react-router-dom';
-
-function PlaceholderPage({ title }: { title: string }) {
-  return (
-    <div className="container-fixed">
-      <div className="flex h-[60vh] items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-2xl font-black lowercase tracking-tight">
-            {title}
-          </h1>
-          <p className="text-muted-foreground mt-2 text-sm">Coming soon</p>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 export function AppRoutingSetup() {
   return (
@@ -52,10 +38,7 @@ export function AppRoutingSetup() {
             path="/account/garmin-mappings"
             element={<GarminMappingsPage />}
           />
-          <Route
-            path="/account/settings"
-            element={<PlaceholderPage title="settings" />}
-          />
+          <Route path="/account/settings" element={<SettingsPage />} />
           <Route
             path="/account/event-priorities"
             element={<EventPrioritiesPage />}

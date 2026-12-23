@@ -10,3 +10,4 @@ export { eventPrioritiesApi } from './event-priorities.api';
 export { goalsApi } from './goals.api';
 export { notesApi } from './notes.api';
 export { garminMappingApi } from './garmin-mapping.api';
+export { dailyMetricsApi } from './daily-metrics.api';

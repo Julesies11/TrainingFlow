@@ -1,10 +1,12 @@
 import Papa from 'papaparse';
-import { Workout } from '@/types/training';
+import { UserProfile, Workout } from '@/types/training';
 import {
   GarminSportMapping,
   SportTypeRecord,
+  UserSportSettings,
 } from '@/types/training/sports.types';
 import { ProcessedImportRow } from './import.utils';
+import { resolveWorkoutTSS } from './tss.utils';
 
 /**
  * Parses Garmin HH:MM:SS format to minutes
@@ -68,6 +70,10 @@ export async function parseGarminCSV(
   mappings: GarminSportMapping[],
   sportTypes: SportTypeRecord[],
   userId: string | undefined,
+  options?: {
+    userSettingsMap?: Map<string, UserSportSettings>;
+    profile?: UserProfile | null;
+  },
 ): Promise<ProcessedImportRow[]> {
   const result = Papa.parse(csvText, {
     header: true,
@@ -79,6 +85,7 @@ export async function parseGarminCSV(
   }
 
   const rawData = result.data as Record<string, string>[];
+  const sportMap = new Map(sportTypes.map((st) => [st.id, st]));
 
   return rawData.map((raw) => {
     const errors: string[] = [];
@@ -146,7 +153,7 @@ export async function parseGarminCSV(
     const trainingEffect = parseNum(raw['Aerobic TE']);
 
     if (isValid) {
-      workout = {
+      const baseWorkout: Partial<Workout> = {
         date,
         sportTypeId: sportTypeId!,
         title,
@@ -171,6 +178,34 @@ export async function parseGarminCSV(
         isKeyWorkout: false,
         intervals: [],
       };
+
+      if (options) {
+        const sportType = sportMap.get(sportTypeId!);
+        const userSettings = options.userSettingsMap?.get(sportTypeId!);
+        const preferGarmin = options.profile?.prefer_garmin_tss ?? true;
+        const hasNativeGarminTss = actualTSS !== undefined && actualTSS > 0;
+        const resolvedTss = resolveWorkoutTSS(
+          baseWorkout,
+          sportType,
+          userSettings,
+          options.profile,
+        );
+
+        workout = {
+          ...baseWorkout,
+          actualTSS:
+            hasNativeGarminTss && preferGarmin
+              ? actualTSS
+              : resolvedTss.actualTSS ?? actualTSS,
+          intensityFactor: resolvedTss.intensityFactor,
+          tssMethod:
+            hasNativeGarminTss && preferGarmin
+              ? 'garmin'
+              : resolvedTss.methodUsed,
+        };
+      } else {
+        workout = baseWorkout;
+      }
     }
 
     return {

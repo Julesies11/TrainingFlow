@@ -13,6 +13,7 @@ import {
   Workout,
 } from '@/types/training';
 import {
+  dailyMetricsApi,
   eventPrioritiesApi,
   eventsApi,
   eventTypesApi,
@@ -47,7 +48,24 @@ const KEYS = {
   workoutCategories: ['workoutCategories'] as const,
   planTemplates: (sportTypeId?: string) =>
     ['planTemplates', sportTypeId].filter(Boolean) as const,
+  dailyMetrics: (uid: string, from?: string, to?: string) =>
+    ['dailyMetrics', uid, from, to].filter(Boolean) as const,
 };
+
+function triggerDailyMetricsSync(
+  userId: string | undefined,
+  qc: ReturnType<typeof useQueryClient>,
+) {
+  if (!userId) return;
+  dailyMetricsApi
+    .recalculate(userId)
+    .then(() => {
+      qc.invalidateQueries({ queryKey: ['dailyMetrics', userId] });
+    })
+    .catch(() => {
+      // Non-blocking: RPC may not be deployed yet in local/test environments
+    });
+}
 
 // ─── Profile ─────────────────────────────────────────────────
 export function useProfile() {
@@ -196,6 +214,13 @@ export function useUpsertUserSportSettings() {
         effort2Label?: string;
         effort3Label?: string;
         effort4Label?: string;
+        ftpWatts?: number | null;
+        thresholdPaceSec?: number | null;
+        lthrBpm?: number | null;
+        effort1IF?: number | null;
+        effort2IF?: number | null;
+        effort3IF?: number | null;
+        effort4IF?: number | null;
       };
     }) => userSportSettingsApi.upsert(userId!, args.sportTypeId, args.settings),
     onSuccess: () => {
@@ -257,6 +282,7 @@ export function useCreateWorkout() {
       workoutsApi.create(workout, userId!),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: KEYS.workouts(userId!) });
+      triggerDailyMetricsSync(userId, qc);
     },
   });
 }
@@ -269,6 +295,7 @@ export function useCreateWorkoutsBulk() {
       workoutsApi.createBulk(workouts, userId!),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: KEYS.workouts(userId!) });
+      triggerDailyMetricsSync(userId, qc);
     },
   });
 }
@@ -296,6 +323,7 @@ export function useUpdateWorkout() {
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['workouts', userId] });
+      triggerDailyMetricsSync(userId, qc);
     },
   });
 }
@@ -322,6 +350,7 @@ export function useDeleteWorkout() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: KEYS.workouts(userId!) });
+      triggerDailyMetricsSync(userId, qc);
     },
   });
 }
@@ -338,6 +367,7 @@ export function useDeleteWorkoutsBulk() {
     }) => workoutsApi.deleteBulk(filters, userId!),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['workouts', userId] });
+      triggerDailyMetricsSync(userId, qc);
     },
   });
 }
@@ -349,6 +379,30 @@ export function useDeleteByPlan() {
     mutationFn: (planId: string) => workoutsApi.deleteByPlan(planId, userId!),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['workouts', userId] });
+      triggerDailyMetricsSync(userId, qc);
+    },
+  });
+}
+
+// ─── Daily Metrics (PMC) ─────────────────────────────────────
+export function useDailyMetrics(range?: { from?: string; to?: string }) {
+  const userId = useSupabaseUserId();
+  return useQuery({
+    queryKey: KEYS.dailyMetrics(userId ?? '', range?.from, range?.to),
+    queryFn: () => dailyMetricsApi.getAll(userId!, range?.from, range?.to),
+    enabled: !!userId,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useRecalculateDailyMetrics() {
+  const userId = useSupabaseUserId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (fromDate?: string) =>
+      dailyMetricsApi.recalculate(userId!, fromDate),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['dailyMetrics', userId] });
     },
   });
 }

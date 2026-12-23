@@ -1,4 +1,4 @@
-export type GoalMetric = 'duration' | 'distance';
+export type GoalMetric = 'duration' | 'distance' | 'tss';
 export type GoalPeriod = 'weekly' | 'monthly';
 
 export interface TrainingGoal {

@@ -20,10 +20,13 @@ import {
 import { useSupabaseUserId } from '@/hooks/use-supabase-user';
 import {
   useCreateWorkoutsBulk,
+  useProfile,
   useSportTypes,
+  useUserSportSettings,
 } from '@/hooks/use-training-data';
 import { eventsApi } from '@/services/api/training/events.api';
 import { workoutsApi } from '@/services/api/training/workouts.api';
+import { buildUserSettingsMap } from '@/services/training/effort-colors';
 import { parseGarminCSV } from '@/services/training/garmin.utils';
 import { ProcessedImportRow } from '@/services/training/import.utils';
 import { applySmartSync } from '@/services/training/sync.utils';
@@ -68,10 +71,17 @@ export function GarminImportDialog({
   onImport,
 }: GarminImportDialogProps) {
   const userId = useSupabaseUserId();
-  const { data: sportTypes = [] } = useSportTypes();
+  const { data: sportTypes = [] } = useSportTypes() || {};
+  const { data: userSettings = [] } = useUserSportSettings() || {};
+  const { data: profile } = useProfile() || {};
   const { data: mappings = [], refetch: refetchMappings } = useGarminMappings();
   const upsertMapping = useUpsertGarminMapping();
   const createWorkoutsBulk = useCreateWorkoutsBulk();
+
+  const userSettingsMap = useMemo(
+    () => buildUserSettingsMap(userSettings),
+    [userSettings],
+  );
 
   const [activeTab, setActiveTab] = useState<'upload' | 'paste'>('upload');
   const [pastedText, setPastedText] = useState('');
@@ -110,12 +120,13 @@ export function GarminImportDialog({
     setRawContent(input);
     setIsProcessing(true);
     try {
-      // 1. Parse Garmin CSV
+      // 1. Parse Garmin CSV (auto-computing TSS from thresholds when Garmin TSS is absent)
       const rawResults = await parseGarminCSV(
         input,
         overrideMappings || mappings,
         sportTypes,
         userId || undefined,
+        { userSettingsMap, profile },
       );
 
       // 2. Identify date range for sync scanning

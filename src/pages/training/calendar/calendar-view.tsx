@@ -27,6 +27,7 @@ import {
   useGoals,
   useLibrary,
   useNotes,
+  useProfile,
   useSportTypes,
   useUpdateEvent,
   useUpdateLibraryWorkout,
@@ -95,6 +96,8 @@ export function CalendarView() {
   const { data: sportTypes = [], isLoading: loadingSports } = useSportTypes();
   const { data: userSportSettings = [], isLoading: loadingSettings } =
     useUserSportSettings();
+  const profileQuery = useProfile();
+  const profile = profileQuery?.data;
 
   const updateWorkout = useUpdateWorkout();
   const createWorkout = useCreateWorkout();
@@ -632,6 +635,7 @@ export function CalendarView() {
             isDraggingId={isDraggingId}
             dragOverInfo={dragOverInfo}
             todayRef={todayRef}
+            profile={profile}
           />
 
           {/* Library Drawer */}
@@ -668,6 +672,7 @@ export function CalendarView() {
             workout={workoutToEdit}
             sportTypes={sportTypes}
             userSettingsMap={userSettingsMap}
+            profile={profile}
             existingWorkouts={workouts}
             onSave={handleSaveWorkout}
             onSaveBulk={handleSaveBulk}

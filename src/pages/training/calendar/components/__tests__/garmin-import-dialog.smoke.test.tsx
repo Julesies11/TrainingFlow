@@ -11,6 +11,14 @@ vi.mock('@/hooks/use-training-data', () => ({
     ],
     isLoading: false,
   }),
+  useUserSportSettings: () => ({
+    data: [],
+    isLoading: false,
+  }),
+  useProfile: () => ({
+    data: null,
+    isLoading: false,
+  }),
   useCreateWorkoutsBulk: () => ({
     mutate: vi.fn(),
     isPending: false,

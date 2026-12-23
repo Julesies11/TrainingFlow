@@ -1,7 +1,13 @@
 import { memo } from 'react';
 import { Calendar, Pencil, Trash2 } from 'lucide-react';
-import { SportTypeRecord, UserSportSettings, Workout } from '@/types/training';
+import {
+  SportTypeRecord,
+  UserProfile,
+  UserSportSettings,
+  Workout,
+} from '@/types/training';
 import { getEffortColor } from '@/services/training/effort-colors';
+import { resolveWorkoutTSS } from '@/services/training/tss.utils';
 import { Button } from '@/components/ui/button';
 
 const formatMins = (totalMins: number) => {
@@ -20,6 +26,7 @@ interface DailySessionsProps {
   workouts: Workout[];
   sportMap: Map<string, SportTypeRecord>;
   settingsMap: Map<string, UserSportSettings>;
+  profile?: UserProfile | null;
   onEdit?: (workout: Workout) => void;
   onDelete?: (workout: Workout) => void;
 }
@@ -29,6 +36,7 @@ export const DailySessions = memo(function DailySessions({
   workouts,
   sportMap,
   settingsMap,
+  profile,
   onEdit,
   onDelete,
 }: DailySessionsProps) {
@@ -68,8 +76,8 @@ export const DailySessions = memo(function DailySessions({
                     <p className="text-muted-foreground text-sm font-medium">
                       {workout.sportName}
                     </p>
-                    <div className="mt-3 flex gap-4 text-sm">
-                      {workout.plannedDurationMinutes && (
+                    <div className="mt-3 flex flex-wrap gap-4 text-sm">
+                      {workout.plannedDurationMinutes ? (
                         <div>
                           <span className="text-muted-foreground font-medium">
                             Duration:{' '}
@@ -78,8 +86,8 @@ export const DailySessions = memo(function DailySessions({
                             {formatMins(workout.plannedDurationMinutes)}
                           </span>
                         </div>
-                      )}
-                      {workout.plannedDistanceKilometers && (
+                      ) : null}
+                      {workout.plannedDistanceKilometers ? (
                         <div>
                           <span className="text-muted-foreground font-medium">
                             Distance:{' '}
@@ -88,7 +96,25 @@ export const DailySessions = memo(function DailySessions({
                             {workout.plannedDistanceKilometers} km
                           </span>
                         </div>
-                      )}
+                      ) : null}
+                      {(() => {
+                        const resolved = resolveWorkoutTSS(
+                          workout,
+                          sportMap.get(workout.sportTypeId),
+                          settingsMap.get(workout.sportTypeId),
+                          profile,
+                        );
+                        return resolved.effectiveTSS > 0 ? (
+                          <div>
+                            <span className="text-muted-foreground font-medium">
+                              {resolved.badge}:{' '}
+                            </span>
+                            <span className="font-bold text-primary">
+                              {resolved.effectiveTSS}
+                            </span>
+                          </div>
+                        ) : null;
+                      })()}
                     </div>
                     {workout.description && (
                       <p className="mt-3 text-sm text-muted-foreground">

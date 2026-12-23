@@ -23,6 +23,7 @@ export interface EventSegment {
   sportName?: string;
   plannedDurationMinutes?: number;
   plannedDistanceKilometers?: number;
+  plannedTSS?: number;
   effortLevel: number;
   segmentOrder: number;
 }

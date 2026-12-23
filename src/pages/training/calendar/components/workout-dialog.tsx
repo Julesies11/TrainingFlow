@@ -1,7 +1,18 @@
 import { useMemo, useState } from 'react';
-import { SportTypeRecord, UserSportSettings, Workout } from '@/types/training';
+import { Activity, RotateCcw } from 'lucide-react';
+import {
+  SportTypeRecord,
+  TssMethod,
+  UserProfile,
+  UserSportSettings,
+  Workout,
+} from '@/types/training';
 import { formatDateToLocalISO } from '@/services/training/calendar.utils';
 import { getEffortColor } from '@/services/training/effort-colors';
+import {
+  isWorkoutCompleted,
+  resolveWorkoutTSS,
+} from '@/services/training/tss.utils';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -31,6 +42,7 @@ interface WorkoutDialogProps {
   workout: Partial<Workout>;
   sportTypes: SportTypeRecord[];
   userSettingsMap: Map<string, UserSportSettings>;
+  profile?: UserProfile | null;
   existingWorkouts: Workout[];
   onSave: (w: Partial<Workout>) => void;
   onSaveBulk?: (ws: Partial<Workout>[]) => void;
@@ -57,6 +69,7 @@ export function WorkoutDialog({
   workout: initialWorkout,
   sportTypes,
   userSettingsMap,
+  profile,
   existingWorkouts,
   onSave,
   onSaveBulk,
@@ -94,6 +107,7 @@ export function WorkoutDialog({
     }
 
     return {
+      ...initialWorkout,
       id: initialWorkout.id,
       date: baseDate,
       sportTypeId: initialWorkout.sportTypeId || sportTypes[0]?.id || '',
@@ -107,6 +121,9 @@ export function WorkoutDialog({
       order: initialWorkout.order || Date.now(),
       recurrenceId: initialWorkout.recurrenceId,
       recurrenceRule: initialWorkout.recurrenceRule,
+      tssMethod: initialWorkout.tssMethod || 'auto',
+      plannedTSSManual: initialWorkout.plannedTSSManual || false,
+      actualTSSManual: initialWorkout.actualTSSManual || false,
       weekNumber: weekNumber || 1,
       dayOfWeek: dayOfWeek || 1,
     };
@@ -137,6 +154,12 @@ export function WorkoutDialog({
   }, [workout.sportTypeId, sportTypes]);
 
   const userSettings = userSettingsMap.get(workout.sportTypeId || '');
+
+  const resolvedTss = useMemo(
+    () => resolveWorkoutTSS(workout, selectedSport, userSettings, profile),
+    [workout, selectedSport, userSettings, profile],
+  );
+  const completed = useMemo(() => isWorkoutCompleted(workout), [workout]);
 
   // Get recurring series info
   const seriesInfo = useMemo(() => {
@@ -198,13 +221,27 @@ export function WorkoutDialog({
   };
 
   const handleSave = () => {
-    if (isRecurring && !workout.recurrenceId) {
-      if (workout.id && isExisting && onDelete) {
-        onDelete(workout.id, 'single');
+    const workoutWithTss: Partial<Workout> = {
+      ...workout,
+      plannedTSS: workout.plannedTSSManual
+        ? workout.plannedTSS
+        : resolvedTss.plannedTSS,
+      actualTSS: completed
+        ? workout.actualTSSManual
+          ? workout.actualTSS
+          : resolvedTss.actualTSS
+        : workout.actualTSS,
+      intensityFactor: resolvedTss.intensityFactor,
+      tssMethod: workout.tssMethod || resolvedTss.methodUsed,
+    };
+
+    if (isRecurring && !workoutWithTss.recurrenceId) {
+      if (workoutWithTss.id && isExisting && onDelete) {
+        onDelete(workoutWithTss.id, 'single');
       }
       const instances: Partial<Workout>[] = [];
       const recId = `rec-${Date.now()}`;
-      const startDate = new Date(workout.date!.replace(/-/g, '/'));
+      const startDate = new Date(workoutWithTss.date!.replace(/-/g, '/'));
       const count =
         recurrenceConfig.endType === 'count'
           ? Number(recurrenceConfig.endValue)
@@ -213,7 +250,7 @@ export function WorkoutDialog({
         const d = new Date(startDate);
         d.setDate(d.getDate() + i * 7);
         instances.push({
-          ...workout,
+          ...workoutWithTss,
           id: undefined,
           date: formatDateToLocalISO(d),
           recurrenceId: recId,
@@ -227,7 +264,7 @@ export function WorkoutDialog({
       }
       onSaveBulk?.(instances);
     } else {
-      onSave(workout);
+      onSave(workoutWithTss);
     }
   };
 
@@ -516,6 +553,187 @@ export function WorkoutDialog({
                     setWorkout({ ...workout, plannedDurationMinutes: val })
                   }
                 />
+
+                {/* Training Stress Score (TSS) Panel */}
+                <div className="rounded-2xl border bg-muted/40 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <Activity className="h-3.5 w-3.5 text-primary" />
+                      <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                        training stress (tss)
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-black uppercase text-primary">
+                        {resolvedTss.badge}
+                      </span>
+                      {resolvedTss.intensityFactor !== undefined &&
+                        resolvedTss.intensityFactor > 0 && (
+                          <span className="rounded-full bg-muted px-2 py-0.5 text-[9px] font-bold text-muted-foreground">
+                            IF {resolvedTss.intensityFactor.toFixed(2)}
+                          </span>
+                        )}
+                    </div>
+                  </div>
+
+                  <div
+                    className={`grid gap-3 ${completed ? 'grid-cols-2' : 'grid-cols-1'}`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <Label
+                          htmlFor="planned-tss"
+                          className="text-[9px] font-bold uppercase text-muted-foreground"
+                        >
+                          planned tss
+                        </Label>
+                        {workout.plannedTSSManual && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setWorkout({
+                                ...workout,
+                                plannedTSS: undefined,
+                                plannedTSSManual: false,
+                              })
+                            }
+                            className="inline-flex items-center gap-0.5 text-[9px] font-bold text-primary hover:underline"
+                          >
+                            <RotateCcw className="h-2.5 w-2.5" />
+                            auto
+                          </button>
+                        )}
+                      </div>
+                      <Input
+                        id="planned-tss"
+                        type="number"
+                        min={0}
+                        value={
+                          workout.plannedTSSManual
+                            ? (workout.plannedTSS ?? '')
+                            : resolvedTss.plannedTSS
+                        }
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw === '') {
+                            setWorkout({
+                              ...workout,
+                              plannedTSS: undefined,
+                              plannedTSSManual: false,
+                            });
+                          } else {
+                            setWorkout({
+                              ...workout,
+                              plannedTSS: Math.max(0, Number(raw)),
+                              plannedTSSManual: true,
+                            });
+                          }
+                        }}
+                        className="h-9 text-xs font-bold"
+                      />
+                    </div>
+
+                    {completed && (
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between">
+                          <Label
+                            htmlFor="actual-tss"
+                            className="text-[9px] font-bold uppercase text-emerald-600 dark:text-emerald-400"
+                          >
+                            actual tss
+                          </Label>
+                          {workout.actualTSSManual && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setWorkout({
+                                  ...workout,
+                                  actualTSSManual: false,
+                                  tssMethod: 'auto',
+                                })
+                              }
+                              className="inline-flex items-center gap-0.5 text-[9px] font-bold text-primary hover:underline"
+                            >
+                              <RotateCcw className="h-2.5 w-2.5" />
+                              auto
+                            </button>
+                          )}
+                        </div>
+                        <Input
+                          id="actual-tss"
+                          type="number"
+                          min={0}
+                          value={
+                            workout.actualTSSManual
+                              ? (workout.actualTSS ?? '')
+                              : (resolvedTss.actualTSS ?? 0)
+                          }
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === '') {
+                              setWorkout({
+                                ...workout,
+                                actualTSSManual: false,
+                                tssMethod: 'auto',
+                              });
+                            } else {
+                              setWorkout({
+                                ...workout,
+                                actualTSS: Math.max(0, Number(raw)),
+                                actualTSSManual: true,
+                                tssMethod: 'manual',
+                              });
+                            }
+                          }}
+                          className="h-9 text-xs font-bold border-emerald-500/40"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {completed && (
+                    <div className="flex items-center justify-between gap-3 pt-1 border-t border-border/60">
+                      <Label
+                        htmlFor="tss-method"
+                        className="text-[9px] font-bold uppercase text-muted-foreground shrink-0"
+                      >
+                        calculation method
+                      </Label>
+                      <Select
+                        value={workout.tssMethod || 'auto'}
+                        onValueChange={(val) =>
+                          setWorkout({
+                            ...workout,
+                            tssMethod: val as TssMethod,
+                            actualTSSManual: val === 'manual',
+                          })
+                        }
+                      >
+                        <SelectTrigger
+                          id="tss-method"
+                          className="h-7 w-44 text-[10px] font-bold"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="auto">
+                            Auto (TP Priority)
+                          </SelectItem>
+                          <SelectItem value="garmin">Garmin Native</SelectItem>
+                          <SelectItem value="power">Power (TSS)</SelectItem>
+                          <SelectItem value="pace">
+                            Pace (rTSS / sTSS)
+                          </SelectItem>
+                          <SelectItem value="hr">Heart Rate (hrTSS)</SelectItem>
+                          <SelectItem value="effort">
+                            Effort (estTSS)
+                          </SelectItem>
+                          <SelectItem value="manual">Manual</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                </div>
 
                 <div className="space-y-3">
                   <Label className="text-muted-foreground ml-1 text-[10px] font-black uppercase tracking-widest">

@@ -5,6 +5,7 @@ import {
   Event,
   Note,
   SportTypeRecord,
+  UserProfile,
   UserSportSettings,
   Workout,
 } from '@/types/training';
@@ -21,6 +22,7 @@ import {
   isPaceRelevant,
 } from '@/services/training/pace-utils';
 import { getSportIcon } from '@/services/training/sport-icons';
+import { resolveWorkoutTSS } from '@/services/training/tss.utils';
 import { getEventTypeTheme } from '../../_shared/utils/event-theme';
 
 function isWorkoutLinkedToEvent(w: Workout, dayEvents: Event[]): boolean {
@@ -71,6 +73,7 @@ interface CalendarDayProps {
   onEventDragStart: (e: React.DragEvent, item: Event) => void;
   sportMap: Map<string, SportTypeRecord>;
   userSettingsMap: Map<string, UserSportSettings>;
+  profile?: UserProfile | null;
   showStats: boolean;
   onEditWorkout: (w: Workout) => void;
   onEditNote: (n: Note) => void;
@@ -100,6 +103,7 @@ export const CalendarDay = React.memo(
     onEventDragStart,
     sportMap,
     userSettingsMap,
+    profile,
     showStats,
     onEditWorkout,
     onEditNote,
@@ -266,6 +270,12 @@ export const CalendarDay = React.memo(
                 ? distKm * 1000
                 : distKm;
               const pace = calculatePace(wSt?.paceUnit, dur, dist, wSt?.name);
+              const tssInfo = resolveWorkoutTSS(
+                w,
+                wSt,
+                userSettingsMap.get(w.sportTypeId),
+                profile,
+              );
 
               return (
                 <React.Fragment key={w.id}>
@@ -294,6 +304,7 @@ export const CalendarDay = React.memo(
                         dur={dur}
                         dist={dist}
                         pace={pace}
+                        tssInfo={tssInfo}
                         showStats={showStats}
                       />
                     </div>
@@ -313,7 +324,7 @@ export const CalendarDay = React.memo(
 
         {/* Daily totals in stats mode */}
         {showStats && workouts.length > 0 && (
-          <div className="border-muted mt-auto shrink-0 border-t pt-1">
+          <div className="border-muted mt-auto shrink-0 border-t pt-1 flex items-center justify-between gap-1">
             <div className="text-muted-foreground text-[10px] lg:text-xs">
               {formatMinsShort(
                 workouts.reduce(
@@ -322,6 +333,22 @@ export const CalendarDay = React.memo(
                 ),
               )}
             </div>
+            {(() => {
+              const dayTss = workouts.reduce((sum, w) => {
+                const res = resolveWorkoutTSS(
+                  w,
+                  sportMap.get(w.sportTypeId),
+                  userSettingsMap.get(w.sportTypeId),
+                  profile,
+                );
+                return sum + res.effectiveTSS;
+              }, 0);
+              return dayTss > 0 ? (
+                <div className="text-primary/80 text-[9px] font-black lg:text-[10px]">
+                  {dayTss} TSS
+                </div>
+              ) : null;
+            })()}
           </div>
         )}
       </div>
@@ -480,10 +507,18 @@ const WorkoutContent = ({
   dur,
   dist,
   pace,
+  tssInfo,
   showStats,
 }: any) => {
   const sportName = workout.sportName || sport?.name || 'Unknown';
   const IconComponent = getSportIcon(sportName, sport?.paceUnit);
+  const tssDisplay = tssInfo
+    ? tssInfo.isCompleted && tssInfo.actualTSS !== undefined
+      ? `${tssInfo.actualTSS} ${tssInfo.badge}`
+      : tssInfo.plannedTSS > 0
+        ? `${tssInfo.plannedTSS} TSS`
+        : ''
+    : '';
 
   const header = (
     <div className="flex items-center gap-1 truncate text-[10px] opacity-70 lg:text-xs">
@@ -515,6 +550,11 @@ const WorkoutContent = ({
         {pace && (
           <div className="text-[9px] opacity-70 lg:text-[11px]">{pace}</div>
         )}
+        {tssDisplay && (
+          <div className="text-[8px] font-black uppercase tracking-tight opacity-80 lg:text-[10px]">
+            {tssDisplay}
+          </div>
+        )}
       </>
     );
   }
@@ -529,6 +569,7 @@ const WorkoutContent = ({
           ? ` · ${dist}${sport.distanceUnit || 'km'}`
           : ''}{' '}
         {pace ? ` · ${pace}` : ''}
+        {tssDisplay ? ` · ${tssDisplay}` : ''}
       </div>
     </>
   );

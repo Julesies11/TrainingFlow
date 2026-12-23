@@ -55,6 +55,7 @@ export function generateTrainingPlan({
       sportTypeId: tw.sportTypeId,
       plannedDurationMinutes: tw.plannedDurationMinutes,
       plannedDistanceKilometers: tw.plannedDistanceKilometers,
+      plannedTSS: tw.plannedTSS,
       effortLevel: tw.effortLevel,
       isKeyWorkout: tw.isKeyWorkout,
       date: format(workoutDate, 'yyyy-MM-dd'),

@@ -30,7 +30,7 @@ import {
 
 const goalSchema = z.object({
   sportTypeId: z.string().min(1, 'Sport is required'),
-  metric: z.enum(['distance', 'duration']),
+  metric: z.enum(['distance', 'duration', 'tss']),
   targetValue: z.coerce.number().min(0.1, 'Target must be greater than 0'),
   period: z.enum(['weekly', 'monthly']),
   startDate: z.string().min(1, 'Start date is required'),
@@ -157,6 +157,7 @@ export function GoalDialog({
                         <SelectItem value="duration">
                           duration (mins)
                         </SelectItem>
+                        <SelectItem value="tss">tss (stress score)</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -171,10 +172,13 @@ export function GoalDialog({
                   const selectedSport = sportTypes.find(
                     (st) => st.id === form.getValues('sportTypeId'),
                   );
-                  const isDistance = form.watch('metric') === 'distance';
-                  const unitLabel = isDistance
-                    ? ` (${selectedSport?.distanceUnit || 'km'})`
-                    : ' (mins)';
+                  const selectedMetric = form.watch('metric');
+                  const unitLabel =
+                    selectedMetric === 'distance'
+                      ? ` (${selectedSport?.distanceUnit || 'km'})`
+                      : selectedMetric === 'tss'
+                        ? ' (TSS)'
+                        : ' (mins)';
 
                   return (
                     <FormItem>

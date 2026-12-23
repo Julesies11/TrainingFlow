@@ -8,6 +8,8 @@ import {
   Note,
   SportTypeRecord,
   TrainingGoal,
+  UserProfile,
+  UserSportSettings,
   Workout,
 } from '@/types/training';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -16,9 +18,19 @@ import {
   getTargetValueForBucket,
 } from '@/services/training/goals.utils';
 import { isMetersDistance } from '@/services/training/pace-utils';
+import {
+  calculatePmcSeries,
+  PmcDailyPoint,
+} from '@/services/training/pmc.utils';
+import {
+  estimateEventSegmentTSS,
+  resolveWorkoutTSS,
+} from '@/services/training/tss.utils';
 import { getUnfulfilledEventSegments } from '@/services/training/volume-dedup.utils';
 
-type ProgressMetric = 'distance' | 'duration';
+export type FatigueOverlayMode = 'none' | 'atl' | 'tsb' | 'acwr';
+
+type ProgressMetric = 'distance' | 'duration' | 'tss';
 type ViewType = 'week' | 'month';
 
 interface VolumeChartProps {
@@ -27,10 +39,13 @@ interface VolumeChartProps {
   notes?: Note[];
   goals?: TrainingGoal[];
   sportTypes?: SportTypeRecord[];
+  userSettingsMap?: Map<string, UserSportSettings>;
+  profile?: UserProfile | null;
   metric: ProgressMetric;
   sportId: string | 'All';
   viewType: ViewType;
   pivotDate: Date;
+  fatigueOverlay?: FatigueOverlayMode;
   showEvents?: boolean;
   showNotes?: boolean;
   templateMode?: boolean;
@@ -43,10 +58,13 @@ export const VolumeChart = memo(function VolumeChart({
   notes = [],
   goals = [],
   sportTypes = [],
+  userSettingsMap,
+  profile,
   metric,
   sportId,
   viewType,
   pivotDate,
+  fatigueOverlay = 'none',
   showEvents = true,
   showNotes = true,
   templateMode = false,
@@ -104,7 +122,32 @@ export const VolumeChart = memo(function VolumeChart({
       ? sportMap.get(selectedSportId)
       : undefined;
 
+    // Pre-compute daily PMC map when fatigue overlay is enabled (O(N + D))
+    const pmcByDate = new Map<string, PmcDailyPoint>();
+    if (!templateMode && fatigueOverlay !== 'none') {
+      const rangeStartStr = format(start, 'yyyy-MM-dd');
+      const rangeEndCursor = new Date(start);
+      if (viewType === 'week') {
+        rangeEndCursor.setDate(rangeEndCursor.getDate() + unitCount * 7);
+      } else {
+        rangeEndCursor.setMonth(rangeEndCursor.getMonth() + unitCount);
+      }
+      const rangeEndStr = format(rangeEndCursor, 'yyyy-MM-dd');
+      const pmcSeries = calculatePmcSeries({
+        workouts,
+        events,
+        sportMap,
+        userSettingsMap: userSettingsMap || new Map(),
+        profile,
+        sportFilterId: 'All', // Systemic overall fatigue across all sports
+        startDate: rangeStartStr,
+        endDate: rangeEndStr,
+      });
+      pmcSeries.forEach((pt) => pmcByDate.set(pt.date, pt));
+    }
+
     const cursor = new Date(start);
+    const rollingVolumes: number[] = [];
     for (let i = 0; i < unitCount; i++) {
       const bucketStart = new Date(cursor);
       const bucketEnd = new Date(cursor);
@@ -137,6 +180,11 @@ export const VolumeChart = memo(function VolumeChart({
       let val = 0;
       const bucketEvents: Event[] = [];
       const bucketNotes: Note[] = [];
+      let peakAtl = 0;
+      let minTsb: number | null = null;
+      let peakAcwr: number | null = null;
+      let endCtl = 0;
+      let hasPmcData = false;
 
       const tempDate = new Date(bucketStart);
       while (tempDate < bucketEnd) {
@@ -144,6 +192,20 @@ export const VolumeChart = memo(function VolumeChart({
 
         const dayWorkouts = workoutsByDate.get(dateStr) || [];
         const dayEvents = eventsByDate.get(dateStr) || [];
+
+        const pmcPt = pmcByDate.get(dateStr);
+        if (pmcPt) {
+          hasPmcData = true;
+          if (pmcPt.atl > peakAtl) peakAtl = pmcPt.atl;
+          if (minTsb === null || pmcPt.tsb < minTsb) minTsb = pmcPt.tsb;
+          if (
+            pmcPt.acwr !== null &&
+            (peakAcwr === null || pmcPt.acwr > peakAcwr)
+          ) {
+            peakAcwr = pmcPt.acwr;
+          }
+          endCtl = pmcPt.ctl;
+        }
 
         // Accumulate workouts
         dayWorkouts.forEach((w) => {
@@ -158,6 +220,15 @@ export const VolumeChart = memo(function VolumeChart({
                 ? distKm * 1000
                 : distKm;
             val += dist;
+          } else if (metric === 'tss') {
+            const sportRec = sportMap.get(w.sportTypeId);
+            const resolved = resolveWorkoutTSS(
+              w,
+              sportRec,
+              userSettingsMap?.get(w.sportTypeId),
+              profile,
+            );
+            val += resolved.effectiveTSS;
           } else {
             val += w.plannedDurationMinutes || 0;
           }
@@ -181,6 +252,13 @@ export const VolumeChart = memo(function VolumeChart({
                 ? distKm * 1000
                 : distKm;
             val += dist;
+          } else if (metric === 'tss') {
+            const sportRec = sportMap.get(seg.sportTypeId);
+            val += estimateEventSegmentTSS(
+              seg,
+              sportRec,
+              userSettingsMap?.get(seg.sportTypeId),
+            );
           } else {
             val += seg.plannedDurationMinutes || 0;
           }
@@ -210,7 +288,9 @@ export const VolumeChart = memo(function VolumeChart({
         const unit =
           metric === 'distance'
             ? selectedSportRecord?.distanceUnit || 'km'
-            : 'h';
+            : metric === 'tss'
+              ? ' TSS'
+              : 'h';
         const displayVal =
           metric === 'duration'
             ? (activeGoal.targetValue / 60).toFixed(1)
@@ -221,11 +301,62 @@ export const VolumeChart = memo(function VolumeChart({
       const isPast = bucketEnd <= today;
       const isCurrent = today >= bucketStart && today < bucketEnd;
 
+      // Rolling 4-bucket baseline volume spike detection
+      const prevWindow = rollingVolumes.slice(-4).filter((v) => v > 0);
+      const prevAvg =
+        prevWindow.length >= 2
+          ? prevWindow.reduce((a, b) => a + b, 0) / prevWindow.length
+          : null;
+      const volumeSpikePct =
+        prevAvg && prevAvg > 0 && val > 0
+          ? Math.round(((val - prevAvg) / prevAvg) * 100)
+          : null;
+      rollingVolumes.push(val);
+
+      const dangerReasons: string[] = [];
+      if (peakAcwr !== null && peakAcwr >= 1.5) {
+        dangerReasons.push(`ACWR ${peakAcwr.toFixed(2)}×`);
+      }
+      if (minTsb !== null && minTsb < -30) {
+        dangerReasons.push(`Min TSB ${minTsb.toFixed(0)}`);
+      }
+      if (volumeSpikePct !== null && volumeSpikePct >= 25 && val > 0) {
+        dangerReasons.push(`+${volumeSpikePct}% vol jump`);
+      }
+      const isDangerBucket =
+        (peakAcwr !== null && peakAcwr >= 1.5) ||
+        (minTsb !== null && minTsb < -30);
+
+      const overlayValue = !hasPmcData
+        ? null
+        : fatigueOverlay === 'atl'
+          ? Number(peakAtl.toFixed(1))
+          : fatigueOverlay === 'tsb'
+            ? minTsb !== null
+              ? Number(minTsb.toFixed(1))
+              : null
+            : fatigueOverlay === 'acwr'
+              ? peakAcwr !== null
+                ? Number(peakAcwr.toFixed(2))
+                : null
+              : null;
+
+      const isFutureBucket = bucketStart > today;
+
       data.push({
         label,
         past: isPast || isCurrent ? Number(val.toFixed(2)) : null,
         future: !isPast ? Number(val.toFixed(2)) : null,
+        isFutureBucket,
         target: targetVal,
+        overlayValue,
+        peakAtl: Number(peakAtl.toFixed(1)),
+        minTsb: minTsb !== null ? Number(minTsb.toFixed(1)) : null,
+        peakAcwr: peakAcwr !== null ? Number(peakAcwr.toFixed(2)) : null,
+        endCtl: Number(endCtl.toFixed(1)),
+        volumeSpikePct,
+        isDangerBucket,
+        dangerReasons,
         goalTitle: goalLabel,
         isCurrent,
         bucketStart: new Date(bucketStart),
@@ -251,47 +382,267 @@ export const VolumeChart = memo(function VolumeChart({
     notes,
     goals,
     sportTypes,
+    userSettingsMap,
+    profile,
     metric,
     sportId,
     viewType,
     pivotDate,
+    fatigueOverlay,
     isMobile,
     templateMode,
     totalWeeks,
   ]);
 
-  const chartOptions: ApexOptions = useMemo(
-    () => ({
-      series: templateMode
+  const hasOverlay = !templateMode && fatigueOverlay !== 'none';
+
+  const overlayColor =
+    fatigueOverlay === 'atl'
+      ? '#ec4899'
+      : fatigueOverlay === 'tsb'
+        ? '#f59e0b'
+        : '#ef4444';
+
+  const overlaySeriesName =
+    fatigueOverlay === 'atl'
+      ? 'Peak Fatigue (ATL)'
+      : fatigueOverlay === 'tsb'
+        ? 'Min Form (TSB)'
+        : 'Peak ACWR';
+
+  const chartOptions: ApexOptions = useMemo(() => {
+    const baseSeries = templateMode
+      ? [
+          {
+            name: 'Planned',
+            type: 'area',
+            data: chartData.map((d) => d.past || d.future || 0),
+          },
+          {
+            name: 'Target',
+            type: 'line',
+            data: chartData.map((d) => d.target),
+          },
+        ]
+      : [
+          {
+            name: 'Past',
+            type: 'area',
+            data: chartData.map((d) => d.past),
+          },
+          {
+            name: 'Future',
+            type: 'area',
+            data: chartData.map((d) => d.future),
+          },
+          {
+            name: 'Target',
+            type: 'line',
+            data: chartData.map((d) => d.target),
+          },
+          ...(hasOverlay
+            ? [
+                {
+                  name: overlaySeriesName,
+                  type: 'line',
+                  data: chartData.map((d) => d.overlayValue),
+                },
+              ]
+            : []),
+        ];
+
+    const goalPoints = chartData.reduce(
+      (acc, d, i) => {
+        if (
+          d.target &&
+          d.target > 0 &&
+          d.goalTitle &&
+          (i === 0 || chartData[i - 1].goalTitle !== d.goalTitle)
+        ) {
+          acc?.push({
+            x: d.label,
+            y: d.target,
+            marker: { size: 0 },
+            label: {
+              borderColor: '#ef4444',
+              style: {
+                color: '#fff',
+                background: '#ef4444',
+                fontSize: '9px',
+                fontWeight: 700,
+                padding: { left: 4, right: 4, top: 2, bottom: 2 },
+              },
+              text: d.goalTitle,
+              offsetY: -10,
+              textAnchor: 'start',
+            },
+          });
+        }
+        return acc;
+      },
+      [] as NonNullable<NonNullable<ApexOptions['annotations']>['points']>,
+    );
+
+    const dangerPoints: NonNullable<
+      NonNullable<ApexOptions['annotations']>['points']
+    > = hasOverlay
+      ? chartData
+          .filter((d) => d.isDangerBucket && d.overlayValue !== null)
+          .map((d) => ({
+            x: d.label,
+            y: d.overlayValue!,
+            yAxisIndex: 3,
+            marker: {
+              size: 6,
+              fillColor: '#ef4444',
+              strokeColor: '#ffffff',
+              strokeWidth: 2,
+            },
+          }))
+      : [];
+
+    // Compute clean right Y-axis bounds for the active fatigue overlay
+    let overlayMin = 0;
+    let overlayMax = 100;
+    if (hasOverlay) {
+      const vals = chartData
+        .map((d) => d.overlayValue)
+        .filter((v): v is number => v !== null);
+      if (fatigueOverlay === 'atl') {
+        const maxVal = Math.max(40, ...vals);
+        overlayMin = 0;
+        overlayMax = Math.ceil((maxVal * 1.15) / 10) * 10;
+      } else if (fatigueOverlay === 'tsb') {
+        const minVal = Math.min(-35, ...vals);
+        const maxVal = Math.max(25, ...vals);
+        overlayMin = Math.floor((minVal - 5) / 10) * 10;
+        overlayMax = Math.ceil((maxVal + 5) / 10) * 10;
+      } else if (fatigueOverlay === 'acwr') {
+        const maxVal = Math.max(1.8, ...vals);
+        overlayMin = 0;
+        overlayMax = Math.min(3.5, Math.ceil((maxVal + 0.2) * 5) / 5);
+      }
+    }
+
+    const volumeYAxis: ApexYAxis = {
+      seriesName: templateMode ? 'Planned' : 'Past',
+      min: 0,
+      tickAmount: isMobile ? 4 : 5,
+      labels: {
+        style: {
+          colors: '#888',
+          fontSize: isMobile ? '9px' : '10px',
+          fontWeight: 700,
+        },
+        formatter: (value: number) => {
+          if (metric === 'duration') return `${Math.round(value)}h`;
+          if (metric === 'tss')
+            return isMobile ? `${Math.round(value)}` : `${Math.round(value)} TSS`;
+          let unit = 'km';
+          if (sportId !== 'All') {
+            const sportRec = sportTypes.find((st) => st.id === sportId);
+            if (
+              sportRec &&
+              isMetersDistance(sportRec.distanceUnit, sportRec.name)
+            ) {
+              unit = 'm';
+            }
+          }
+          return `${Math.round(value)}${unit}`;
+        },
+      },
+    };
+
+    const yaxes: ApexYAxis | ApexYAxis[] = hasOverlay
+      ? [
+          volumeYAxis,
+          { seriesName: 'Past', show: false, min: 0 },
+          { seriesName: 'Past', show: false, min: 0 },
+          {
+            seriesName: overlaySeriesName,
+            opposite: true,
+            min: overlayMin,
+            max: overlayMax,
+            tickAmount: isMobile ? 4 : 5,
+            title: isMobile
+              ? undefined
+              : {
+                  text: overlaySeriesName.toLowerCase(),
+                  style: {
+                    color: overlayColor,
+                    fontSize: '10px',
+                    fontWeight: 700,
+                  },
+                },
+            labels: {
+              style: {
+                colors: overlayColor,
+                fontSize: isMobile ? '9px' : '10px',
+                fontWeight: 700,
+              },
+              formatter: (v: number) =>
+                fatigueOverlay === 'acwr'
+                  ? `${v.toFixed(1)}×`
+                  : fatigueOverlay === 'tsb'
+                    ? `${v > 0 ? '+' : ''}${Math.round(v)}`
+                    : `${Math.round(v)}`,
+            },
+          },
+        ]
+      : volumeYAxis;
+
+    const overlayYAnnotations: NonNullable<
+      NonNullable<ApexOptions['annotations']>['yaxis']
+    > = !hasOverlay
+      ? []
+      : fatigueOverlay === 'acwr'
         ? [
             {
-              name: 'Planned',
-              type: 'area',
-              data: chartData.map((d) => d.past || d.future || 0),
-            },
-            {
-              name: 'Target',
-              type: 'line',
-              data: chartData.map((d) => d.target),
+              y: 1.5,
+              yAxisIndex: 3,
+              borderColor: '#ef4444',
+              strokeDashArray: 4,
+              label: {
+                borderColor: '#ef4444',
+                position: 'right',
+                offsetX: -6,
+                style: {
+                  color: '#b91c1c',
+                  background: '#fee2e2',
+                  fontSize: '9px',
+                  fontWeight: 800,
+                  padding: { left: 4, right: 4, top: 1, bottom: 1 },
+                },
+                text: 'Danger ≥ 1.5×',
+              },
             },
           ]
-        : [
-            {
-              name: 'Past',
-              type: 'area',
-              data: chartData.map((d) => d.past),
-            },
-            {
-              name: 'Future',
-              type: 'area',
-              data: chartData.map((d) => d.future),
-            },
-            {
-              name: 'Target',
-              type: 'line',
-              data: chartData.map((d) => d.target),
-            },
-          ],
+        : fatigueOverlay === 'tsb'
+          ? [
+              {
+                y: -30,
+                yAxisIndex: 3,
+                borderColor: '#ef4444',
+                strokeDashArray: 4,
+                label: {
+                  borderColor: '#ef4444',
+                  position: 'right',
+                  offsetX: -6,
+                  style: {
+                    color: '#b91c1c',
+                    background: '#fee2e2',
+                    fontSize: '9px',
+                    fontWeight: 800,
+                    padding: { left: 4, right: 4, top: 1, bottom: 1 },
+                  },
+                  text: 'Danger < -30',
+                },
+              },
+            ]
+          : [];
+
+    return {
+      series: baseSeries,
       annotations: {
         xaxis: [
           ...(showEvents
@@ -315,8 +666,11 @@ export const VolumeChart = memo(function VolumeChart({
                         padding: { left: 4, right: 4, top: 2, bottom: 2 },
                       },
                       text:
-                        firstEvent.title + (d.eventInfo.length > 1 ? ' +' : ''),
-                      offsetY: index % 2 === 0 ? -25 : 0,
+                        (isMobile && firstEvent.title.length > 10
+                          ? `${firstEvent.title.slice(0, 10)}…`
+                          : firstEvent.title) +
+                        (d.eventInfo.length > 1 ? ' +' : ''),
+                      offsetY: index % 2 === 0 ? -18 : 2,
                       orientation: 'horizontal',
                     },
                   };
@@ -328,6 +682,7 @@ export const VolumeChart = memo(function VolumeChart({
                 .map((d, index) => {
                   const firstNote = d.noteInfo[0];
                   const noteColor = '#374151'; // Dark grey (gray-700) for notes
+                  const maxLen = isMobile ? 10 : 15;
                   return {
                     x: d.label,
                     strokeDashArray: 2,
@@ -339,62 +694,34 @@ export const VolumeChart = memo(function VolumeChart({
                       style: {
                         color: '#fff',
                         background: noteColor,
-                        fontSize: '10px',
+                        fontSize: isMobile ? '8px' : '10px',
                         fontWeight: 700,
                         padding: { left: 4, right: 4, top: 2, bottom: 2 },
                       },
                       text:
-                        (firstNote.content.length > 15
-                          ? firstNote.content.substring(0, 15) + '...'
+                        (firstNote.content.length > maxLen
+                          ? firstNote.content.substring(0, maxLen) + '...'
                           : firstNote.content) +
                         (d.noteInfo.length > 1 ? ' +' : ''),
-                      offsetY: index % 2 === 0 ? 70 : 95,
+                      offsetY: index % 2 === 0 ? (isMobile ? 48 : 70) : isMobile ? 68 : 95,
                       orientation: 'horizontal',
                     },
                   };
                 })
             : []),
         ],
-        points: chartData.reduce(
-          (acc, d, i) => {
-            // Add label if target exists and it's the first point or different from previous point
-            if (
-              d.target > 0 &&
-              d.goalTitle &&
-              (i === 0 || chartData[i - 1].goalTitle !== d.goalTitle)
-            ) {
-              acc?.push({
-                x: d.label,
-                y: d.target,
-                marker: { size: 0 },
-                label: {
-                  borderColor: '#ef4444',
-                  style: {
-                    color: '#fff',
-                    background: '#ef4444',
-                    fontSize: '9px',
-                    fontWeight: 700,
-                    padding: { left: 4, right: 4, top: 2, bottom: 2 },
-                  },
-                  text: d.goalTitle,
-                  offsetY: -10,
-                  textAnchor: 'start',
-                },
-              });
-            }
-            return acc;
-          },
-          [] as Exclude<ApexOptions['annotations'], undefined>['points'],
-        ),
+        yaxis: overlayYAnnotations,
+        points: [...goalPoints, ...dangerPoints],
       },
       chart: {
-        height: 300,
+        height: isMobile ? 270 : 320,
         type: 'line',
         toolbar: { show: false },
         zoom: { enabled: false },
         selection: {
           enabled: false,
         },
+        parentHeightOffset: 0,
       },
       dataLabels: { enabled: false },
       legend: {
@@ -403,25 +730,37 @@ export const VolumeChart = memo(function VolumeChart({
       stroke: {
         curve: templateMode
           ? (['smooth', 'stepline'] as const)
-          : (['smooth', 'smooth', 'stepline'] as const),
-        width: templateMode ? [3, 4] : [3, 3, 4],
+          : hasOverlay
+            ? (['smooth', 'smooth', 'stepline', 'smooth'] as const)
+            : (['smooth', 'smooth', 'stepline'] as const),
+        width: templateMode ? [3, 4] : hasOverlay ? [3, 3, 4, 2.5] : [3, 3, 4],
         colors: templateMode
           ? ['#3b82f6', '#ef4444']
-          : ['#3b82f6', '#8b5cf6', '#ef4444'],
-        dashArray: templateMode ? [0, 0] : [0, 5, 0],
+          : hasOverlay
+            ? ['#3b82f6', '#8b5cf6', '#ef4444', overlayColor]
+            : ['#3b82f6', '#8b5cf6', '#ef4444'],
+        dashArray: templateMode ? [0, 0] : hasOverlay ? [0, 5, 0, 0] : [0, 5, 0],
       },
       fill: {
         type: templateMode
           ? (['gradient', 'solid'] as const)
-          : (['gradient', 'gradient', 'solid'] as const),
+          : hasOverlay
+            ? (['gradient', 'gradient', 'solid', 'solid'] as const)
+            : (['gradient', 'gradient', 'solid'] as const),
         gradient: {
-          opacityFrom: templateMode ? [0.25, 0] : [0.25, 0.1, 0],
-          opacityTo: [0, 0, 0],
+          opacityFrom: templateMode
+            ? [0.25, 0]
+            : hasOverlay
+              ? [0.22, 0.1, 0, 1]
+              : [0.25, 0.1, 0],
+          opacityTo: hasOverlay ? [0, 0, 0, 1] : [0, 0, 0],
         },
       },
       colors: templateMode
         ? ['#3b82f6', '#ef4444']
-        : ['#3b82f6', '#8b5cf6', '#ef4444'],
+        : hasOverlay
+          ? ['#3b82f6', '#8b5cf6', '#ef4444', overlayColor]
+          : ['#3b82f6', '#8b5cf6', '#ef4444'],
       xaxis: {
         categories: chartData.map((d) => d.label),
         axisBorder: { show: false },
@@ -441,44 +780,26 @@ export const VolumeChart = memo(function VolumeChart({
           enabled: false,
         },
         labels: {
-          rotate: -90,
+          rotate: isMobile ? -60 : -90,
           rotateAlways: true,
           style: {
-            colors: chartData.map((d) => (d.isCurrent ? '#3b82f6' : '#888')),
-            fontSize: '10px',
+            colors: chartData.map((d) =>
+              d.isDangerBucket ? '#ef4444' : d.isCurrent ? '#3b82f6' : '#888',
+            ),
+            fontSize: isMobile ? '9px' : '10px',
             fontWeight: 800,
           },
         },
       },
-      yaxis: {
-        min: 0,
-        labels: {
-          style: {
-            colors: '#888',
-            fontSize: '10px',
-            fontWeight: 700,
-          },
-          formatter: (value: number) => {
-            if (metric === 'duration') return `${value}h`;
-            let unit = 'km';
-            if (sportId !== 'All') {
-              const sportRec = sportTypes.find((st) => st.id === sportId);
-              if (
-                sportRec &&
-                isMetersDistance(sportRec.distanceUnit, sportRec.name)
-              ) {
-                unit = 'm';
-              }
-            }
-            return `${value}${unit}`;
-          },
-        },
-      },
+      yaxis: yaxes,
       grid: {
         borderColor: '#e5e7eb',
         strokeDashArray: 5,
         yaxis: { lines: { show: true } },
         xaxis: { lines: { show: false } },
+        padding: isMobile
+          ? { top: 10, right: 2, bottom: 0, left: 2 }
+          : { top: 10, right: 8, bottom: 0, left: 8 },
       },
       tooltip: {
         enabled: true,
@@ -490,7 +811,8 @@ export const VolumeChart = memo(function VolumeChart({
           if (value === null || value === undefined) return '';
 
           const dataPoint = chartData[dataPointIndex];
-          let unit = metric === 'duration' ? 'h' : 'km';
+          let unit =
+            metric === 'duration' ? 'h' : metric === 'tss' ? ' TSS' : 'km';
           if (metric === 'distance' && sportId !== 'All') {
             const sportRec = sportTypes.find((st) => st.id === sportId);
             if (
@@ -573,16 +895,40 @@ export const VolumeChart = memo(function VolumeChart({
           `
               : '';
 
-          return `<div class="apexcharts-tooltip-custom" style="padding: 10px 14px; background: white; border: 1px solid #e5e7eb; border-radius: 10px; box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1); min-width: 180px;">
-          <div style="font-size: 11px; font-weight: 700; color: #666; text-transform: lowercase; margin-bottom: 4px;">${dateRange}</div>
-          <div style="font-size: 14px; font-weight: 800; color: #111; margin-bottom: 2px;">total: ${total.toFixed(2)}${unit}</div>
+          const spikeBadge =
+            dataPoint.volumeSpikePct !== null && dataPoint.volumeSpikePct !== 0
+              ? `<span style="margin-left:6px;font-size:10px;font-weight:800;padding:1px 5px;border-radius:4px;background:${dataPoint.volumeSpikePct >= 20 ? '#fee2e2' : '#f1f5f9'};color:${dataPoint.volumeSpikePct >= 20 ? '#dc2626' : '#475569'};">${dataPoint.volumeSpikePct > 0 ? '+' : ''}${dataPoint.volumeSpikePct}% vs 4-wk</span>`
+              : '';
+
+          const fatigueHtml = hasOverlay
+            ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #eee;display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:11px;">
+                <span style="color:#ec4899;font-weight:700;">Peak Fatigue (ATL)</span>
+                <span style="font-weight:800;color:#ec4899;">${dataPoint.peakAtl.toFixed(1)}</span>
+                <span style="color:#0ea5e9;font-weight:700;">Fitness (CTL)</span>
+                <span style="font-weight:800;color:#0ea5e9;">${dataPoint.endCtl.toFixed(1)}</span>
+                <span style="color:#d97706;font-weight:700;">Min Form (TSB)</span>
+                <span style="font-weight:800;color:${dataPoint.minTsb !== null && dataPoint.minTsb < -30 ? '#dc2626' : '#d97706'};">${dataPoint.minTsb !== null ? `${dataPoint.minTsb > 0 ? '+' : ''}${dataPoint.minTsb.toFixed(1)}` : '—'}</span>
+                <span style="color:#64748b;font-weight:700;">Peak ACWR</span>
+                <span style="font-weight:800;color:${dataPoint.peakAcwr !== null && dataPoint.peakAcwr >= 1.5 ? '#dc2626' : '#16a34a'};">${dataPoint.peakAcwr !== null ? `${dataPoint.peakAcwr.toFixed(2)}×` : '—'}</span>
+              </div>
+              ${dataPoint.dangerReasons.length > 0 ? `<div style="margin-top:5px;padding:3px 6px;border-radius:6px;background:#fef2f2;color:#dc2626;font-size:10px;font-weight:800;">⚠ ${dataPoint.isFutureBucket ? 'Projected Risk: ' : ''}${dataPoint.dangerReasons.join(' · ')}</div>` : ''}`
+            : '';
+
+          const projectedPill = dataPoint.isFutureBucket
+            ? '<span style="margin-left:6px;font-size:9px;font-weight:800;color:#7c3aed;background:#ede9fe;padding:1px 5px;border-radius:4px;text-transform:uppercase;">planned</span>'
+            : '';
+
+          return `<div class="apexcharts-tooltip-custom" style="padding: ${isMobile ? '8px 10px' : '10px 14px'}; background: white; border: 1px solid #e5e7eb; border-radius: 10px; box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1); min-width: ${isMobile ? '165px' : '205px'}; max-width: ${isMobile ? '230px' : '280px'}; white-space: normal;">
+          <div style="font-size: ${isMobile ? '10px' : '11px'}; font-weight: 700; color: #666; text-transform: lowercase; margin-bottom: 4px;">${dateRange}${projectedPill}</div>
+          <div style="font-size: ${isMobile ? '12px' : '14px'}; font-weight: 800; color: #111; margin-bottom: 2px;">total: ${metric === 'tss' ? Math.round(total) : total.toFixed(2)}${unit}${spikeBadge}</div>
+          ${fatigueHtml}
           ${eventsHtml}
           ${notesHtml}
         </div>`;
         },
       },
       markers: {
-        size: [0, 0, 0],
+        size: hasOverlay ? [0, 0, 0, 0] : [0, 0, 0],
         hover: {
           size: 6,
         },
@@ -599,24 +945,28 @@ export const VolumeChart = memo(function VolumeChart({
           },
         },
       },
-    }),
-    [
-      chartData,
-      metric,
-      viewType,
-      showEvents,
-      showNotes,
-      sportId,
-      sportTypes,
-      templateMode,
-    ],
-  );
+    };
+  }, [
+    chartData,
+    metric,
+    viewType,
+    showEvents,
+    showNotes,
+    sportId,
+    sportTypes,
+    templateMode,
+    hasOverlay,
+    fatigueOverlay,
+    overlayColor,
+    overlaySeriesName,
+    isMobile,
+  ]);
 
   return (
     <ApexChart
       options={chartOptions}
       series={chartOptions.series}
-      height={300}
+      height={isMobile ? 270 : 320}
     />
   );
 });

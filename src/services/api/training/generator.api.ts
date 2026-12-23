@@ -23,6 +23,7 @@ interface DbPlanTemplateWorkout {
   description?: string;
   planned_duration_minutes: number;
   planned_distance_kilometers: string;
+  planned_tss?: number | null;
   effort_level: number;
   is_key_workout: boolean;
   order: number;
@@ -58,6 +59,7 @@ const mapTemplate = (t: DbPlanTemplate): PlanTemplate => ({
       description: w.description,
       plannedDurationMinutes: w.planned_duration_minutes,
       plannedDistanceKilometers: parseFloat(w.planned_distance_kilometers),
+      plannedTSS: w.planned_tss ?? undefined,
       effortLevel: w.effort_level,
       isKeyWorkout: w.is_key_workout,
       order: w.order,
@@ -146,6 +148,7 @@ export const generatorApi = {
         description: w.description,
         planned_duration_minutes: w.plannedDurationMinutes,
         planned_distance_kilometers: w.plannedDistanceKilometers,
+        planned_tss: w.plannedTSS ?? null,
         effort_level: w.effortLevel,
         is_key_workout: w.isKeyWorkout,
         order: w.order ?? Date.now(),
@@ -218,6 +221,7 @@ export const generatorApi = {
         description: w.description,
         planned_duration_minutes: w.plannedDurationMinutes,
         planned_distance_kilometers: w.plannedDistanceKilometers,
+        planned_tss: w.plannedTSS ?? null,
         effort_level: w.effortLevel,
         is_key_workout: w.isKeyWorkout,
         order: w.order ?? Date.now(),

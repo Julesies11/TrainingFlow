@@ -1,6 +1,13 @@
 import { ReactNode } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
-import { Dumbbell, Moon, ShieldCheck, Tag, UserCircle } from 'lucide-react';
+import {
+  Activity,
+  Dumbbell,
+  Moon,
+  ShieldCheck,
+  Tag,
+  UserCircle,
+} from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { Link } from 'react-router-dom';
 import { useIsDeveloper } from '@/hooks/use-is-developer';
@@ -73,7 +80,14 @@ export function UserDropdownMenu({ trigger }: { trigger: ReactNode }) {
         <DropdownMenuItem asChild>
           <Link to="/account/sport-types" className="flex items-center gap-2">
             <Dumbbell />
-            Sport Types
+            Sport Types &amp; Thresholds
+          </Link>
+        </DropdownMenuItem>
+
+        <DropdownMenuItem asChild>
+          <Link to="/account/settings" className="flex items-center gap-2">
+            <Activity />
+            Training Zones &amp; Load
           </Link>
         </DropdownMenuItem>
 
