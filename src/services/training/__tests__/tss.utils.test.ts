@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { SportTypeRecord, UserProfile, UserSportSettings, Workout } from '@/types/training';
+import {
+  SportTypeRecord,
+  UserProfile,
+  UserSportSettings,
+  Workout,
+} from '@/types/training';
 import {
   calculateEffortTSS,
   calculateHrTSS,
@@ -76,6 +81,22 @@ describe('TSS Calculation Engine (TrainingPeaks methodology)', () => {
     const res = calculateSwimTSS(60, 3.0, 100);
     expect(res?.intensityFactor).toBe(0.83);
     expect(res?.tss).toBe(58);
+
+    const swimResolved = resolveWorkoutTSS(
+      {
+        sportTypeId: swimSport.id,
+        plannedDurationMinutes: 60,
+        plannedDistanceKilometers: 3.0,
+        actualDurationMinutes: 60,
+        actualDistanceKilometers: 3.0,
+        effortLevel: 2,
+      },
+      swimSport,
+      { id: 's-swim', sportTypeId: swimSport.id, thresholdPaceSec: 100 },
+      baseProfile,
+    );
+    expect(swimResolved.badge).toBe('sTSS');
+    expect(swimResolved.actualTSS).toBe(58);
   });
 
   it('calculates hrTSS = 100 for 60 min at LTHR', () => {

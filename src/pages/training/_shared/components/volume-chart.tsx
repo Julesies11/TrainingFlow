@@ -537,7 +537,9 @@ export const VolumeChart = memo(function VolumeChart({
         formatter: (value: number) => {
           if (metric === 'duration') return `${Math.round(value)}h`;
           if (metric === 'tss')
-            return isMobile ? `${Math.round(value)}` : `${Math.round(value)} TSS`;
+            return isMobile
+              ? `${Math.round(value)}`
+              : `${Math.round(value)} TSS`;
           let unit = 'km';
           if (sportId !== 'All') {
             const sportRec = sportTypes.find((st) => st.id === sportId);
@@ -703,7 +705,14 @@ export const VolumeChart = memo(function VolumeChart({
                           ? firstNote.content.substring(0, maxLen) + '...'
                           : firstNote.content) +
                         (d.noteInfo.length > 1 ? ' +' : ''),
-                      offsetY: index % 2 === 0 ? (isMobile ? 48 : 70) : isMobile ? 68 : 95,
+                      offsetY:
+                        index % 2 === 0
+                          ? isMobile
+                            ? 48
+                            : 70
+                          : isMobile
+                            ? 68
+                            : 95,
                       orientation: 'horizontal',
                     },
                   };
@@ -739,7 +748,11 @@ export const VolumeChart = memo(function VolumeChart({
           : hasOverlay
             ? ['#3b82f6', '#8b5cf6', '#ef4444', overlayColor]
             : ['#3b82f6', '#8b5cf6', '#ef4444'],
-        dashArray: templateMode ? [0, 0] : hasOverlay ? [0, 5, 0, 0] : [0, 5, 0],
+        dashArray: templateMode
+          ? [0, 0]
+          : hasOverlay
+            ? [0, 5, 0, 0]
+            : [0, 5, 0],
       },
       fill: {
         type: templateMode

@@ -3,8 +3,8 @@ import { getEventTypeTheme } from '@/pages/training/_shared/utils/event-theme';
 import { ApexOptions } from 'apexcharts';
 import { format, parseISO } from 'date-fns';
 import ApexChart from 'react-apexcharts';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { Note } from '@/types/training';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { PmcDailyPoint } from '@/services/training/pmc.utils';
 
 export type ReadinessChartMode = 'tsb' | 'acwr';
@@ -275,7 +275,9 @@ export const FormRiskChartInner = memo(function FormRiskChartInner({
         {
           name: 'Daily TSS',
           type: 'column',
-          data: seriesData.map((d) => (d.effectiveTss > 0 ? d.effectiveTss : 0)),
+          data: seriesData.map((d) =>
+            d.effectiveTss > 0 ? d.effectiveTss : 0,
+          ),
         },
         { name: 'Form (TSB)', type: 'line', data: actualData },
       ];
@@ -361,7 +363,9 @@ export const FormRiskChartInner = memo(function FormRiskChartInner({
                   fontWeight: 800,
                   padding: { left: 4, right: 4, top: 1, bottom: 1 },
                 },
-                text: isMobile ? 'Taper +15..25' : 'Race Ready Taper (+15 to +25)',
+                text: isMobile
+                  ? 'Taper +15..25'
+                  : 'Race Ready Taper (+15 to +25)',
               },
             },
             // Fresh / Transition (-10 to +15)
@@ -422,7 +426,9 @@ export const FormRiskChartInner = memo(function FormRiskChartInner({
                   fontWeight: 800,
                   padding: { left: 4, right: 4, top: 1, bottom: 1 },
                 },
-                text: isMobile ? 'Danger < -30' : 'High Risk / Injury Zone (< -30)',
+                text: isMobile
+                  ? 'Danger < -30'
+                  : 'High Risk / Injury Zone (< -30)',
               },
             },
           ],
@@ -459,7 +465,11 @@ export const FormRiskChartInner = memo(function FormRiskChartInner({
               ? undefined
               : {
                   text: 'form (tsb)',
-                  style: { color: '#64748b', fontSize: '10px', fontWeight: 700 },
+                  style: {
+                    color: '#64748b',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                  },
                 },
             labels: {
               style: {

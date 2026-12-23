@@ -196,7 +196,7 @@ export async function parseGarminCSV(
           actualTSS:
             hasNativeGarminTss && preferGarmin
               ? actualTSS
-              : resolvedTss.actualTSS ?? actualTSS,
+              : (resolvedTss.actualTSS ?? actualTSS),
           intensityFactor: resolvedTss.intensityFactor,
           tssMethod:
             hasNativeGarminTss && preferGarmin

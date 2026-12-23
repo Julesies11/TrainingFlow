@@ -28,12 +28,14 @@ const RANGE_DAYS: Record<RangeKey, number> = {
   '180d': 180,
 };
 
-const FORECAST_DAYS: Record<Exclude<ForecastHorizonKey, 'off' | 'all'>, number> =
-  {
-    '4w': 28,
-    '12w': 84,
-    '6m': 180,
-  };
+const FORECAST_DAYS: Record<
+  Exclude<ForecastHorizonKey, 'off' | 'all'>,
+  number
+> = {
+  '4w': 28,
+  '12w': 84,
+  '6m': 180,
+};
 
 interface FormRiskChartWidgetProps {
   workouts: Workout[];

@@ -1,4 +1,10 @@
-import { addDays, differenceInCalendarDays, format, parseISO, startOfWeek } from 'date-fns';
+import {
+  addDays,
+  differenceInCalendarDays,
+  format,
+  parseISO,
+  startOfWeek,
+} from 'date-fns';
 import { Event, SportTypeRecord, Workout } from '@/types/training';
 import { isRunSport } from './pace-utils';
 import { getUnfulfilledEventSegments } from './volume-dedup.utils';
@@ -72,7 +78,9 @@ export function isLandRunningSport(sport?: SportTypeRecord): boolean {
   if (!sport) return false;
   const nameLower = (sport.name || '').toLowerCase();
   if (/water|aqua|pool/.test(nameLower)) return false;
-  return isRunSport(sport.paceUnit) || /\brun\b|running|jog|trail/.test(nameLower);
+  return (
+    isRunSport(sport.paceUnit) || /\brun\b|running|jog|trail/.test(nameLower)
+  );
 }
 
 interface NormalizedRun {
@@ -126,8 +134,8 @@ export function analyzeRunningInjuryRisk({
       !isFuture &&
       Boolean(
         w.actual_datetime ||
-          (w.actualDistanceKilometers && w.actualDistanceKilometers > 0) ||
-          (w.actualDurationMinutes && w.actualDurationMinutes > 0),
+        (w.actualDistanceKilometers && w.actualDistanceKilometers > 0) ||
+        (w.actualDurationMinutes && w.actualDurationMinutes > 0),
       );
 
     // For past runs, prefer actuals; if no actuals logged, use planned distance so

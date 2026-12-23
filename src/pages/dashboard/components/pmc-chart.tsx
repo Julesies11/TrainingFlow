@@ -1,6 +1,12 @@
 import { lazy, memo, Suspense, useMemo, useState } from 'react';
 import { addDays, format, subDays } from 'date-fns';
-import { Activity, Flame, Gauge, SlidersHorizontal, TrendingUp } from 'lucide-react';
+import {
+  Activity,
+  Flame,
+  Gauge,
+  SlidersHorizontal,
+  TrendingUp,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   Event,
@@ -39,12 +45,14 @@ const RANGE_DAYS: Record<PmcRangeKey, number> = {
   '365d': 365,
 };
 
-const FORECAST_DAYS: Record<Exclude<ForecastHorizonKey, 'off' | 'all'>, number> =
-  {
-    '4w': 28,
-    '12w': 84,
-    '6m': 180,
-  };
+const FORECAST_DAYS: Record<
+  Exclude<ForecastHorizonKey, 'off' | 'all'>,
+  number
+> = {
+  '4w': 28,
+  '12w': 84,
+  '6m': 180,
+};
 
 export const PmcChartWidget = memo(function PmcChartWidget({
   workouts,
@@ -155,7 +163,10 @@ export const PmcChartWidget = memo(function PmcChartWidget({
               asChild
               className="h-6 px-2 text-[10px] font-bold lowercase text-muted-foreground hover:text-primary shrink-0"
             >
-              <Link to="/account/settings" className="inline-flex items-center gap-1">
+              <Link
+                to="/account/settings"
+                className="inline-flex items-center gap-1"
+              >
                 <SlidersHorizontal className="h-3 w-3" />
                 thresholds
               </Link>

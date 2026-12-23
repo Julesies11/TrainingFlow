@@ -174,18 +174,17 @@ export function calculateHrTSS(
   if (durationMinutes <= 0 || avgHR <= 0 || lthrBpm <= 0) return null;
 
   let hrRatio: number;
-  if (
-    restingHr &&
-    restingHr > 25 &&
-    restingHr < lthrBpm &&
-    avgHR > restingHr
-  ) {
+  if (restingHr && restingHr > 25 && restingHr < lthrBpm && avgHR > restingHr) {
     hrRatio = (avgHR - restingHr) / (lthrBpm - restingHr);
   } else {
     hrRatio = avgHR / lthrBpm;
   }
 
-  const intensityFactor = clamp(Math.pow(Math.max(hrRatio, 0.1), 1.15), 0.2, 1.25);
+  const intensityFactor = clamp(
+    Math.pow(Math.max(hrRatio, 0.1), 1.15),
+    0.2,
+    1.25,
+  );
   const hours = durationMinutes / 60;
   const tss = Math.round(intensityFactor * intensityFactor * hours * 100);
   return { tss, intensityFactor: round2(intensityFactor) };
@@ -268,10 +267,10 @@ export function calculateIntervalTSS(
 export function isWorkoutCompleted(workout: Partial<Workout>): boolean {
   return Boolean(
     workout.actual_datetime ||
-      (workout.actualDurationMinutes && workout.actualDurationMinutes > 0) ||
-      (workout.actualDistanceKilometers &&
-        workout.actualDistanceKilometers > 0) ||
-      (workout.actualTSS && workout.actualTSS > 0),
+    (workout.actualDurationMinutes && workout.actualDurationMinutes > 0) ||
+    (workout.actualDistanceKilometers &&
+      workout.actualDistanceKilometers > 0) ||
+    (workout.actualTSS && workout.actualTSS > 0),
   );
 }
 
@@ -283,7 +282,12 @@ export function resolvePlannedTSS(
   sportType?: SportTypeRecord,
   userSettings?: UserSportSettings,
   profile?: UserProfile | null,
-): { tss: number; intensityFactor: number; method: TssMethod; badge: TssBadgeLabel } {
+): {
+  tss: number;
+  intensityFactor: number;
+  method: TssMethod;
+  badge: TssBadgeLabel;
+} {
   // 1. Respect explicit manual override
   if (
     workout.plannedTSSManual &&
@@ -431,7 +435,12 @@ export function resolveWorkoutTSS(
 
   const tryPace = (): ResolvedWorkoutTSS | null => {
     if (isRunSport(sportType?.paceUnit)) {
-      const res = calculateRunTSS(dur, dist, thresholdPace, workout.totalAscent);
+      const res = calculateRunTSS(
+        dur,
+        dist,
+        thresholdPace,
+        workout.totalAscent,
+      );
       if (res) {
         return {
           plannedTSS: planned.tss,
@@ -476,11 +485,7 @@ export function resolveWorkoutTSS(
   };
 
   const tryEffort = (): ResolvedWorkoutTSS => {
-    const res = calculateEffortTSS(
-      dur,
-      workout.effortLevel || 2,
-      userSettings,
-    );
+    const res = calculateEffortTSS(dur, workout.effortLevel || 2, userSettings);
     return {
       plannedTSS: planned.tss,
       actualTSS: res.tss,
@@ -510,7 +515,12 @@ export function resolveWorkoutTSS(
   }
 
   // TrainingPeaks Auto Priority Cascade
-  if (preferGarmin && workout.actual_datetime && workout.actualTSS && workout.actualTSS > 0) {
+  if (
+    preferGarmin &&
+    workout.actual_datetime &&
+    workout.actualTSS &&
+    workout.actualTSS > 0
+  ) {
     const g = tryGarmin();
     if (g) return g;
   }
@@ -539,7 +549,11 @@ export function estimateEventSegmentTSS(
   sportType?: SportTypeRecord,
   userSettings?: UserSportSettings,
 ): number {
-  if (segment.plannedTSS !== undefined && segment.plannedTSS !== null && segment.plannedTSS > 0) {
+  if (
+    segment.plannedTSS !== undefined &&
+    segment.plannedTSS !== null &&
+    segment.plannedTSS > 0
+  ) {
     return Math.round(segment.plannedTSS);
   }
   const dur = segment.plannedDurationMinutes || 0;

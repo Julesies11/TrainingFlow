@@ -6,10 +6,7 @@ import {
   UserSportSettings,
   Workout,
 } from '@/types/training';
-import {
-  estimateEventSegmentTSS,
-  resolveWorkoutTSS,
-} from './tss.utils';
+import { estimateEventSegmentTSS, resolveWorkoutTSS } from './tss.utils';
 import { getUnfulfilledEventSegments } from './volume-dedup.utils';
 
 export type FormStatusLabel =
@@ -128,15 +125,35 @@ export function getFormStatusColor(status: FormStatusLabel): {
 } {
   switch (status) {
     case 'High Fatigue / Overreaching':
-      return { bg: 'bg-red-500/15', text: 'text-red-600 dark:text-red-400', hex: '#ef4444' };
+      return {
+        bg: 'bg-red-500/15',
+        text: 'text-red-600 dark:text-red-400',
+        hex: '#ef4444',
+      };
     case 'Productive Training':
-      return { bg: 'bg-emerald-500/15', text: 'text-emerald-600 dark:text-emerald-400', hex: '#22c55e' };
+      return {
+        bg: 'bg-emerald-500/15',
+        text: 'text-emerald-600 dark:text-emerald-400',
+        hex: '#22c55e',
+      };
     case 'Optimal / Fresh':
-      return { bg: 'bg-sky-500/15', text: 'text-sky-600 dark:text-sky-400', hex: '#0ea5e9' };
+      return {
+        bg: 'bg-sky-500/15',
+        text: 'text-sky-600 dark:text-sky-400',
+        hex: '#0ea5e9',
+      };
     case 'Taper / Race Ready':
-      return { bg: 'bg-amber-500/15', text: 'text-amber-600 dark:text-amber-400', hex: '#f59e0b' };
+      return {
+        bg: 'bg-amber-500/15',
+        text: 'text-amber-600 dark:text-amber-400',
+        hex: '#f59e0b',
+      };
     case 'Detraining Risk':
-      return { bg: 'bg-slate-500/15', text: 'text-slate-600 dark:text-slate-400', hex: '#64748b' };
+      return {
+        bg: 'bg-slate-500/15',
+        text: 'text-slate-600 dark:text-slate-400',
+        hex: '#64748b',
+      };
   }
 }
 
@@ -262,9 +279,7 @@ export function calculatePmcSeries({
     const atl = prevAtl + (effectiveTss - prevAtl) * atlAlpha;
 
     const ctlSevenDaysAgo =
-      ctlHistory.length >= 7
-        ? ctlHistory[ctlHistory.length - 7]
-        : initialCtl;
+      ctlHistory.length >= 7 ? ctlHistory[ctlHistory.length - 7] : initialCtl;
     const rampRate = ctl - ctlSevenDaysAgo;
     ctlHistory.push(ctl);
 

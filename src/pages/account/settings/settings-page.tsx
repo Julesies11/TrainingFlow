@@ -211,8 +211,8 @@ export function SettingsPage() {
               training zones &amp; load settings
             </h1>
             <p className="text-muted-foreground text-xs sm:text-sm">
-              Configure physiological baselines and TrainingPeaks-style PMC
-              (CTL / ATL / TSB) calibration.
+              Configure physiological baselines and TrainingPeaks-style PMC (CTL
+              / ATL / TSB) calibration.
             </p>
           </div>
           <Button

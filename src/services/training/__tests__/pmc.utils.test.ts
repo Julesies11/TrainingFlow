@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { SportTypeRecord, UserProfile, UserSportSettings, Workout } from '@/types/training';
+import {
+  SportTypeRecord,
+  UserProfile,
+  UserSportSettings,
+  Workout,
+} from '@/types/training';
 import {
   calculateAcwr,
   calculatePmcSeries,

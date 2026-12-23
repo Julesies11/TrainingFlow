@@ -393,7 +393,9 @@ export const PmcChartInner = memo(function PmcChartInner({
                       fontWeight: 800,
                       padding: { left: 4, right: 4, top: 1, bottom: 1 },
                     },
-                    text: isMobile ? 'Taper +15..25' : 'Race Ready (+15 to +25)',
+                    text: isMobile
+                      ? 'Taper +15..25'
+                      : 'Race Ready (+15 to +25)',
                   },
                 },
                 {

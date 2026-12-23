@@ -29,11 +29,13 @@ const RANGE_DAYS: Record<RangeKey, number> = {
   '180d': 180,
 };
 
-const FORECAST_DAYS: Record<Exclude<ForecastHorizonKey, 'off' | 'all'>, number> =
-  {
-    '4w': 28,
-    '12w': 84,
-  };
+const FORECAST_DAYS: Record<
+  Exclude<ForecastHorizonKey, 'off' | 'all'>,
+  number
+> = {
+  '4w': 28,
+  '12w': 84,
+};
 
 interface RunningInjuryChartWidgetProps {
   workouts: Workout[];

@@ -301,10 +301,7 @@ export const RunningInjuryChartInner = memo(function RunningInjuryChartInner({
     const categories = weekly.map((w) => w.label);
     const maxWeeklyKm = Math.max(15, ...weekly.map((w) => w.totalKm));
     const kmMax = Math.ceil((maxWeeklyKm * 1.15) / 10) * 10;
-    const maxAcwr = Math.max(
-      1.8,
-      ...weekly.map((w) => w.peakRunAcwr ?? 0),
-    );
+    const maxAcwr = Math.max(1.8, ...weekly.map((w) => w.peakRunAcwr ?? 0));
     const acwrMax = Math.min(3.5, Math.ceil((maxAcwr + 0.2) * 5) / 5);
 
     const builtSeries = [

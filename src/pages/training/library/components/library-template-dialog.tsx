@@ -184,9 +184,7 @@ export function LibraryTemplateDialog({
                     type="number"
                     min={0}
                     value={
-                      manualTss
-                        ? (template.plannedTSS ?? '')
-                        : estimatedTss.tss
+                      manualTss ? (template.plannedTSS ?? '') : estimatedTss.tss
                     }
                     onChange={(e) => {
                       const raw = e.target.value;
