@@ -44,6 +44,7 @@ interface FormRiskChartWidgetProps {
   sportMap: Map<string, SportTypeRecord>;
   userSettingsMap: Map<string, UserSportSettings>;
   profile?: UserProfile | null;
+  embedded?: boolean;
 }
 
 export const FormRiskChartWidget = memo(function FormRiskChartWidget({
@@ -53,6 +54,7 @@ export const FormRiskChartWidget = memo(function FormRiskChartWidget({
   sportMap,
   userSettingsMap,
   profile,
+  embedded = false,
 }: FormRiskChartWidgetProps) {
   const [mode, setMode] = useState<ReadinessChartMode>('tsb');
   const [range, setRange] = useState<RangeKey>('90d');
@@ -153,14 +155,22 @@ export const FormRiskChartWidget = memo(function FormRiskChartWidget({
     : null;
 
   return (
-    <div className="bg-card overflow-hidden rounded-2xl border shadow-sm w-full">
+    <div
+      className={
+        embedded
+          ? 'w-full'
+          : 'bg-card overflow-hidden rounded-2xl border shadow-sm w-full'
+      }
+    >
       {/* Header */}
-      <div className="border-b bg-muted/30 px-3 py-3 sm:px-5 sm:py-4">
+      <div className="border-b bg-muted/20 px-3 py-3 sm:px-5 sm:py-3.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
           <div>
-            <h3 className="text-sm sm:text-base md:text-lg font-black lowercase tracking-tight">
-              form zones &amp; injury risk monitor
-            </h3>
+            {!embedded && (
+              <h3 className="text-sm sm:text-base md:text-lg font-black lowercase tracking-tight">
+                form zones &amp; injury risk monitor
+              </h3>
+            )}
             <p className="text-[10px] sm:text-[11px] text-muted-foreground">
               Tracks Joe Friel / Coggan Form (TSB) taper readiness and Tim
               Gabbett Acute:Chronic Workload Ratio (ACWR) injury thresholds.

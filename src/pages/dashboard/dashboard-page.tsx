@@ -23,9 +23,8 @@ import { VolumeChartWidget } from '../training/_shared/components/volume-chart-w
 import { WorkoutDialog } from '../training/calendar/components/workout-dialog';
 import { DailySessions } from './components/daily-sessions';
 import { EffortDistribution } from './components/effort-distribution';
-import { FormRiskChartWidget } from './components/form-risk-chart';
+import { InjuryRiskHub } from './components/injury-risk-hub';
 import { PmcChartWidget } from './components/pmc-chart';
-import { RunningInjuryChartWidget } from './components/running-injury-chart';
 import { SportDistribution } from './components/sport-distribution';
 import { UpcomingEvents } from './components/upcoming-events';
 
@@ -200,22 +199,14 @@ export function DashboardPage() {
             profile={profile}
           />
 
-          {/* Form Zones & Injury Risk Monitor (TSB Zones + ACWR) */}
-          <FormRiskChartWidget
+          {/* Tabbed Injury Risk & Readiness Hub (Form/ACWR | Running Risk | Bike + Run) */}
+          <InjuryRiskHub
             workouts={workouts}
             events={events}
             notes={notes}
             sportMap={sportMap}
             userSettingsMap={settingsMap}
             profile={profile}
-          />
-
-          {/* Running-Specific Injury Risk Monitor (BJSM 2025 + 80/20 + Run ACWR) */}
-          <RunningInjuryChartWidget
-            workouts={workouts}
-            events={events}
-            notes={notes}
-            sportMap={sportMap}
           />
 
           {/* Secondary Grid */}

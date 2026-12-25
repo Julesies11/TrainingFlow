@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Activity, RotateCcw } from 'lucide-react';
+import { Activity, AlertTriangle, RotateCcw } from 'lucide-react';
 import {
   SportTypeRecord,
   TssMethod,
@@ -7,8 +7,12 @@ import {
   UserSportSettings,
   Workout,
 } from '@/types/training';
+import { evaluatePlannedSessionRisks } from '@/services/training/bike-run-risk.utils';
 import { formatDateToLocalISO } from '@/services/training/calendar.utils';
-import { getEffortColor } from '@/services/training/effort-colors';
+import {
+  buildSportMap,
+  getEffortColor,
+} from '@/services/training/effort-colors';
 import {
   isWorkoutCompleted,
   resolveWorkoutTSS,
@@ -153,6 +157,7 @@ export function WorkoutDialog({
     return sportTypes.find((st) => st.id === workout.sportTypeId);
   }, [workout.sportTypeId, sportTypes]);
 
+  const sportMap = useMemo(() => buildSportMap(sportTypes), [sportTypes]);
   const userSettings = userSettingsMap.get(workout.sportTypeId || '');
 
   const resolvedTss = useMemo(
@@ -160,6 +165,24 @@ export function WorkoutDialog({
     [workout, selectedSport, userSettings, profile],
   );
   const completed = useMemo(() => isWorkoutCompleted(workout), [workout]);
+
+  const riskAlerts = useMemo(() => {
+    if (isTemplateMode) return [];
+    return evaluatePlannedSessionRisks({
+      candidate: workout,
+      existingWorkouts,
+      sportMap,
+      userSettingsMap,
+      profile,
+    });
+  }, [
+    isTemplateMode,
+    workout,
+    existingWorkouts,
+    sportMap,
+    userSettingsMap,
+    profile,
+  ]);
 
   // Get recurring series info
   const seriesInfo = useMemo(() => {
@@ -300,6 +323,34 @@ export function WorkoutDialog({
                   this is a duplicated session. please select a new{' '}
                   {isTemplateMode ? 'week/day' : 'date'} and save.
                 </p>
+              </div>
+            )}
+
+            {riskAlerts.length > 0 && (
+              <div className="mb-5 space-y-2">
+                {riskAlerts.map((alert) => (
+                  <div
+                    key={alert.id}
+                    className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs ${
+                      alert.severity === 'danger'
+                        ? 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300'
+                        : 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                    }`}
+                  >
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <div className="font-black uppercase tracking-wide text-[10px]">
+                        {alert.title} —{' '}
+                        <span className="font-semibold normal-case">
+                          {alert.detail}
+                        </span>
+                      </div>
+                      <p className="text-[11px] opacity-90 leading-snug">
+                        {alert.advice}
+                      </p>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
 

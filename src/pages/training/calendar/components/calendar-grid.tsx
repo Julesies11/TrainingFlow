@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { parseISO } from 'date-fns';
 import {
   Event,
@@ -9,6 +9,10 @@ import {
   UserSportSettings,
   Workout,
 } from '@/types/training';
+import {
+  analyzeBikeRunRisk,
+  CrossSportAlert,
+} from '@/services/training/bike-run-risk.utils';
 import {
   DAY_HEADERS,
   formatDateToLocalISO,
@@ -83,6 +87,38 @@ export const CalendarGrid = React.memo(
   }: CalendarGridProps) => {
     const gridColsClass =
       'grid-cols-7 lg:grid-cols-[repeat(7,minmax(0,1fr))_120px]';
+
+    const dayAlertsMap = useMemo(() => {
+      const m = new Map<string, CrossSportAlert[]>();
+      if (hideDates || weeks.length === 0) return m;
+      const firstDate = weeks[0]?.[0];
+      const lastWeek = weeks[weeks.length - 1];
+      const lastDate = lastWeek?.[lastWeek.length - 1];
+      if (!firstDate || !lastDate) return m;
+
+      const analysis = analyzeBikeRunRisk({
+        workouts,
+        events,
+        sportMap,
+        userSettingsMap,
+        profile,
+        startDate: formatDateToLocalISO(firstDate),
+        endDate: formatDateToLocalISO(lastDate),
+      });
+      analysis.alerts.forEach((a) => {
+        if (!m.has(a.date)) m.set(a.date, []);
+        m.get(a.date)!.push(a);
+      });
+      return m;
+    }, [
+      hideDates,
+      weeks,
+      workouts,
+      events,
+      sportMap,
+      userSettingsMap,
+      profile,
+    ]);
 
     const calculateWeekSummary = (week: Date[]) => {
       const sportTotals: Record<
@@ -250,6 +286,7 @@ export const CalendarGrid = React.memo(
                         todayRef={todayRef}
                         hideDates={hideDates}
                         weekLabel={weekLabel}
+                        riskAlerts={dayAlertsMap.get(dateStr)}
                       />
                     );
                   })}

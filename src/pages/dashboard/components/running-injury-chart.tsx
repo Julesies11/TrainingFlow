@@ -42,6 +42,7 @@ interface RunningInjuryChartWidgetProps {
   events: Event[];
   notes?: Note[];
   sportMap: Map<string, SportTypeRecord>;
+  embedded?: boolean;
 }
 
 export const RunningInjuryChartWidget = memo(function RunningInjuryChartWidget({
@@ -49,6 +50,7 @@ export const RunningInjuryChartWidget = memo(function RunningInjuryChartWidget({
   events,
   notes = [],
   sportMap,
+  embedded = false,
 }: RunningInjuryChartWidgetProps) {
   const [mode, setMode] = useState<RunningChartMode>('sessions');
   const [range, setRange] = useState<RangeKey>('90d');
@@ -99,22 +101,38 @@ export const RunningInjuryChartWidget = memo(function RunningInjuryChartWidget({
     });
   }, [workouts, events, sportMap, range, forecastHorizon, todayStr]);
 
-  if (!hasRunSport) return null;
+  if (!hasRunSport) {
+    if (!embedded) return null;
+    return (
+      <div className="p-6 text-center text-xs text-muted-foreground">
+        Configure a land-running sport type (min/km) to track running-specific
+        injury risk.
+      </div>
+    );
+  }
 
   const is8020Ok = analysis.current7dHardPct <= 25;
 
   return (
-    <div className="bg-card overflow-hidden rounded-2xl border shadow-sm w-full">
+    <div
+      className={
+        embedded
+          ? 'w-full'
+          : 'bg-card overflow-hidden rounded-2xl border shadow-sm w-full'
+      }
+    >
       {/* Header & Controls */}
-      <div className="border-b bg-muted/30 px-3 py-3 sm:px-5 sm:py-4">
+      <div className="border-b bg-muted/20 px-3 py-3 sm:px-5 sm:py-3.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <Footprints className="h-4 w-4 text-primary shrink-0" />
-              <h3 className="text-sm sm:text-base md:text-lg font-black lowercase tracking-tight">
-                running injury risk monitor
-              </h3>
-            </div>
+            {!embedded && (
+              <div className="flex items-center gap-2">
+                <Footprints className="h-4 w-4 text-primary shrink-0" />
+                <h3 className="text-sm sm:text-base md:text-lg font-black lowercase tracking-tight">
+                  running injury risk monitor
+                </h3>
+              </div>
+            )}
             <p className="text-[10px] sm:text-[11px] text-muted-foreground">
               Flags single-run distance spikes (&gt;10% above 30-day max, BJSM
               2025), 80/20 intensity overload, back-to-back hard days, and run

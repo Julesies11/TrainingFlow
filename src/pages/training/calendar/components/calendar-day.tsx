@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React from 'react';
-import { CheckCircle2, Star } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Star } from 'lucide-react';
 import {
   Event,
   Note,
@@ -9,6 +9,7 @@ import {
   UserSportSettings,
   Workout,
 } from '@/types/training';
+import type { CrossSportAlert } from '@/services/training/bike-run-risk.utils';
 import {
   formatDateToLocalISO,
   formatMinsShort,
@@ -83,6 +84,7 @@ interface CalendarDayProps {
   todayRef?: React.RefObject<HTMLDivElement | null>;
   hideDates?: boolean;
   weekLabel?: string;
+  riskAlerts?: CrossSportAlert[];
 }
 
 export const CalendarDay = React.memo(
@@ -113,6 +115,7 @@ export const CalendarDay = React.memo(
     todayRef,
     hideDates,
     weekLabel,
+    riskAlerts,
   }: CalendarDayProps) => {
     const dateStr = formatDateToLocalISO(date);
     const isFirstOfMonth = date.getDate() === 1;
@@ -149,11 +152,27 @@ export const CalendarDay = React.memo(
             <div />
           )}
 
-          {weekLabel && (
-            <span className="text-primary text-[9px] font-black uppercase tracking-tighter lg:text-[10px]">
-              {weekLabel}
-            </span>
-          )}
+          <div className="flex items-center gap-1">
+            {riskAlerts && riskAlerts.length > 0 && (
+              <span
+                title={riskAlerts
+                  .map((a) => `${a.title}: ${a.detail} — ${a.advice}`)
+                  .join('\n')}
+                className={`inline-flex items-center justify-center rounded-full p-0.5 ${
+                  riskAlerts.some((a) => a.severity === 'danger')
+                    ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                    : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                }`}
+              >
+                <AlertTriangle className="h-3 w-3" />
+              </span>
+            )}
+            {weekLabel && (
+              <span className="text-primary text-[9px] font-black uppercase tracking-tighter lg:text-[10px]">
+                {weekLabel}
+              </span>
+            )}
+          </div>
         </div>
 
         <div
